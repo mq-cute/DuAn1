@@ -13,6 +13,9 @@ $messages = [
     'created' => ['alert-success', 'Yêu cầu đặt bàn đã được gửi và đang chờ nhà hàng xác nhận.'],
     'cancelled' => ['alert-success', 'Đặt bàn đã được hủy.'],
     'deposit-pending' => ['alert-success', 'Yêu cầu đặt bàn đã được gửi. Trạng thái hiện tại: Chờ xác nhận bàn.'],
+    'deposit-claimed' => ['alert-success', 'Đã gửi thông báo cho nhà hàng kiểm tra giao dịch. Tiền cọc chỉ được xác nhận sau khi nhân viên đối soát.'],
+    'deposit-received' => ['alert-success', 'Nhà hàng đã xác nhận nhận tiền cọc cho lượt đặt bàn này.'],
+    'deposit-unavailable' => ['alert-error', 'Lượt đặt bàn hiện không còn ở trạng thái có thể thanh toán tiền cọc.'],
     'cannot-cancel' => ['alert-error', 'Trạng thái hiện tại không cho phép hủy đặt bàn.'],
 ];
 ?>
@@ -40,6 +43,11 @@ $messages = [
                 <div><dt>Số điện thoại</dt><dd><?= View::escape($booking['customer_phone']) ?></dd></div>
                 <div><dt>Ghi chú</dt><dd><?= nl2br(View::escape($booking['notes'] ?? 'Không có')) ?></dd></div>
             </dl>
+            <?php if ((float) ($booking['deposit_amount'] ?? 0) > 0 && empty($booking['deposit_received_at']) && in_array($booking['status'], ['pending', 'confirmed'], true)): ?>
+                <a class="button button-small" href="/bookings/<?= (int) $booking['id'] ?>/deposit">Thanh toán / xem lại tiền cọc</a>
+            <?php elseif (!empty($booking['deposit_received_at'])): ?>
+                <p class="alert alert-success" role="status">Tiền cọc đã được nhà hàng xác nhận.</p>
+            <?php endif; ?>
             <?php if (in_array($booking['status'], ['pending', 'confirmed'], true)): ?>
                 <form action="/account/bookings/<?= (int) $booking['id'] ?>/cancel" method="post" onsubmit="return confirm('Bạn có chắc muốn hủy lượt đặt bàn này? Tiền đặt cọc đã thanh toán sẽ không được hoàn lại.')">
                     <input type="hidden" name="_csrf_token" value="<?= View::escape($csrfToken) ?>">

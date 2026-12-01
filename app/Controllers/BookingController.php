@@ -175,7 +175,7 @@ final class BookingController extends Controller
             }
         } catch (DomainException $exception) {
             $message = match ($exception->getMessage()) {
-                'table_unavailable' => 'Bàn vừa được đặt hoặc không còn phù hợp. Hãy chọn bàn khác.',
+                'table_unavailable' => 'Bàn bạn chọn vừa được người khác đặt hoặc trạng thái bàn đã thay đổi. Danh sách bàn còn phù hợp đã được làm mới; vui lòng chọn lại bàn rồi gửi yêu cầu.',
                 'dish_unavailable' => 'Món trong giỏ vừa hết hoặc bị ẩn. Hãy cập nhật giỏ rồi thử lại.',
                 'insufficient_capacity' => 'Tổng sức chứa của các bàn đã chọn chưa đủ số lượng khách.',
                 'table_room_mismatch' => 'Tất cả bàn phải thuộc cùng một phòng.',
@@ -246,6 +246,12 @@ final class BookingController extends Controller
         if ($booking === null || (float) $booking['deposit_amount'] <= 0) {
             $this->redirect('/account/bookings');
         }
+        if (!in_array($booking['status'], ['pending', 'confirmed'], true)) {
+            $this->redirect('/account/bookings/' . $bookingId . '?message=deposit-unavailable');
+        }
+        if (!empty($booking['deposit_received_at'])) {
+            $this->redirect('/account/bookings/' . $bookingId . '?message=deposit-received');
+        }
         $qr = (new \App\Services\PaymentGatewayService())->generateVietQr($bookingId, (float) $booking['deposit_amount'], 'FDS DEP ' . $bookingId);
         $this->render('booking/deposit', ['pageTitle' => 'Đặt cọc đặt bàn', 'currentUser' => $user, 'booking' => $booking, 'vietQr' => $qr, 'csrfToken' => Csrf::token()]);
     }
@@ -262,7 +268,17 @@ final class BookingController extends Controller
         if ($booking === null || (float) $booking['deposit_amount'] <= 0) {
             $this->redirect('/account/bookings');
         }
-        $this->redirect('/account/bookings/' . $bookingId . '?message=deposit-pending');
+        try {
+            $model->requestDepositVerification($bookingId, (int) $user['id']);
+        } catch (DomainException $exception) {
+            $message = match ($exception->getMessage()) {
+                'deposit_already_received' => 'deposit-received',
+                'deposit_not_payable' => 'deposit-unavailable',
+                default => 'invalid',
+            };
+            $this->redirect('/account/bookings/' . $bookingId . '?message=' . $message);
+        }
+        $this->redirect('/account/bookings/' . $bookingId . '?message=deposit-claimed');
     }
 
     public function cancel(string $id): void

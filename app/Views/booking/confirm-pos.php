@@ -3,6 +3,11 @@ use App\Core\View;
 
 $bookingId = (int) $booking['id'];
 $bookingDateTime = strtotime((string) $booking['booking_date'] . ' ' . (string) $booking['booking_time']);
+$bookedTables = $bookedTables ?? [];
+$tableLabels = array_map(
+    static fn(array $table): string => $table['code'] . ' · ' . $table['name'],
+    $bookedTables
+);
 $currency = static fn (float|int|string $amount): string => View::currency((string) (int) round((float) $amount));
 ?>
 <section class="min-h-[70vh] w-full bg-slate-50 px-4 py-8 md:px-8">
@@ -25,7 +30,7 @@ $currency = static fn (float|int|string $amount): string => View::currency((stri
                 <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2">
                     <div><dt class="text-xs text-slate-500">Khách hàng</dt><dd class="mt-1 font-semibold text-slate-900"><?= View::escape($booking['customer_name']) ?></dd></div>
                     <div><dt class="text-xs text-slate-500">Điện thoại</dt><dd class="mt-1 font-semibold text-slate-900"><?= View::escape($booking['customer_phone']) ?></dd></div>
-                    <div><dt class="text-xs text-slate-500">Bàn đặt</dt><dd class="mt-1 font-semibold text-slate-900"><?= View::escape($booking['table_code']) ?> · <?= View::escape($booking['table_name']) ?></dd><dd class="text-xs text-slate-500"><?= View::escape($booking['area_name'] ?? '') ?></dd></div>
+                    <div><dt class="text-xs text-slate-500">Bàn đặt</dt><dd class="mt-1 font-semibold text-slate-900"><?= View::escape($tableLabels !== [] ? implode(', ', $tableLabels) : ($booking['table_code'] . ' · ' . $booking['table_name'])) ?></dd><dd class="text-xs text-slate-500"><?= View::escape($booking['area_name'] ?? '') ?></dd></div>
                     <div><dt class="text-xs text-slate-500">Ngày giờ</dt><dd class="mt-1 font-semibold text-slate-900"><?= $bookingDateTime === false ? '' : date('d/m/Y H:i', $bookingDateTime) ?></dd></div>
                     <div><dt class="text-xs text-slate-500">Số khách</dt><dd class="mt-1 font-semibold text-slate-900"><?= (int) $booking['number_of_guests'] ?> khách</dd></div>
                     <div><dt class="text-xs text-slate-500">Tiền đã cọc</dt><dd class="mt-1 font-bold text-emerald-700"><?= $currency($booking['deposit_amount'] ?? 0) ?></dd></div>
