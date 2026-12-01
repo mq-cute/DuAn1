@@ -218,7 +218,13 @@ final class BookingAdminController extends Controller
         foreach ($details as $item) {
             $foodSubtotal += (float) $item['unit_price'] * (int) $item['quantity'];
         }
-        $tableFee = (float) ($booking['table_fee'] ?? 0);
+        $bookedTables = $model->tablesForBooking($bookingId);
+        $tableFee = $bookedTables === []
+            ? (float) ($booking['table_fee'] ?? 0)
+            : array_sum(array_map(
+                static fn(array $table): float => (float) $table['table_fee_snapshot'],
+                $bookedTables
+            ));
         $setupFee = (float) ($booking['combo_price'] ?? 0);
         $subtotal = $foodSubtotal + $tableFee + $setupFee;
         $serviceCharge = round($subtotal * 0.05);
@@ -229,7 +235,7 @@ final class BookingAdminController extends Controller
             'pageTitle' => 'Xác nhận đặt bàn vào POS',
             'currentUser' => $user,
             'booking' => $booking,
-            'bookedTables' => $model->tablesForBooking($bookingId),
+            'bookedTables' => $bookedTables,
             'details' => $details,
             'foodSubtotal' => $foodSubtotal,
             'tableFee' => $tableFee,
@@ -263,6 +269,9 @@ final class BookingAdminController extends Controller
             $message = match ($exception->getMessage()) {
                 'booking_not_found' => 'missing',
                 'table_not_assigned' => 'table-not-assigned',
+                'table_busy' => 'table-busy',
+                'invalid_transition' => 'invalid-transition',
+                'booking_not_today' => 'not-today',
                 default => 'cannot-open',
             };
             $this->redirect('/admin/bookings?message=' . $message);

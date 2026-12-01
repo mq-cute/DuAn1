@@ -6,3 +6,4 @@
 !/storage/invoices/.gitkeep
 /public/assets/uploads/*
 !/public/assets/uploads/.gitkeep
+/public/    assets/invoices/*.pdf

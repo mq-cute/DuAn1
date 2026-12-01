@@ -24,6 +24,8 @@ final class Booking extends BaseModel
     {
         $start = $this->bookingDateTime($date, $time);
         $end = $start->modify('+' . self::DURATION_MINUTES . ' minutes');
+        $now = new DateTimeImmutable('now', new DateTimeZone(date_default_timezone_get()));
+        $isNearTerm = $start <= $now->modify('+' . self::DURATION_MINUTES . ' minutes');
 
         $statement = $this->db->prepare(
             'SELECT t.id, t.code, t.name, t.capacity, t.status, t.is_vip, t.table_fee,
@@ -35,6 +37,7 @@ final class Booking extends BaseModel
              WHERE t.is_active = 1
                AND r.is_active = 1
                AND t.status <> :locked_status
+               AND (:is_near_term = 0 OR t.status IN (:empty_table_status, :reserved_table_status))
                AND NOT EXISTS (
                    SELECT 1 FROM bookings b
                    LEFT JOIN booking_tables bt ON bt.booking_id = b.id
@@ -48,6 +51,9 @@ final class Booking extends BaseModel
         );
         $statement->execute([
             'locked_status' => 'locked',
+            'is_near_term' => $isNearTerm ? 1 : 0,
+            'empty_table_status' => 'empty',
+            'reserved_table_status' => 'reserved',
             'pending_status' => 'pending',
             'confirmed_status' => 'confirmed',
             'seated_status' => 'seated',
@@ -133,6 +139,8 @@ final class Booking extends BaseModel
         try {
             $start = $this->bookingDateTime($booking['booking_date'], $booking['booking_time']);
             $end = $start->modify('+' . self::DURATION_MINUTES . ' minutes');
+            $now = new DateTimeImmutable('now', new DateTimeZone(date_default_timezone_get()));
+            $isNearTerm = $start <= $now->modify('+' . self::DURATION_MINUTES . ' minutes');
             $tableIds = array_values(array_unique(array_map('intval', $booking['table_ids'] ?? [$booking['table_id'] ?? 0])));
             $tableIds = array_values(array_filter($tableIds, static fn(int $id): bool => $id > 0));
             if ($tableIds === []) {
@@ -160,7 +168,7 @@ final class Booking extends BaseModel
                     || (int) ($table['room_is_active'] ?? 0) !== 1
                     || $table['status'] === 'locked'
                     || ($roomId > 0 && (int) $table['room_id'] !== $roomId)
-                    || ($booking['booking_date'] === date('Y-m-d')
+                    || ($isNearTerm
                         && !in_array($table['status'], ['empty', 'reserved'], true))
                 ) {
                     throw new DomainException('table_unavailable');
@@ -355,7 +363,15 @@ final class Booking extends BaseModel
                        b.deposit_amount, b.deposit_received_at, b.estimated_total,
                b.room_id, r.name AS room_name,
                        b.created_at, t.id AS table_id, t.code AS table_code,
-                       t.name AS table_name, t.table_fee, t.is_vip, a.name AS area_name
+                       t.name AS table_name, t.table_fee, t.is_vip, a.name AS area_name,
+                       COALESCE(
+                           (SELECT GROUP_CONCAT(CONCAT(assigned.code, \' - \', assigned.name)
+                                                ORDER BY assigned.code SEPARATOR \', \')
+                            FROM booking_tables bt
+                            INNER JOIN restaurant_tables assigned ON assigned.id = bt.table_id
+                            WHERE bt.booking_id = b.id),
+                           CONCAT(t.code, \' · \', t.name)
+                       ) AS assigned_tables
                 FROM bookings b
                 LEFT JOIN restaurant_tables t ON t.id = b.table_id
                 LEFT JOIN dining_areas a ON a.id = b.area_id
@@ -453,6 +469,59 @@ final class Booking extends BaseModel
             if ($check->fetchColumn() === false) {
                 throw new DomainException('deposit_not_receivable');
             }
+        }
+    }
+
+    /** Record a customer's transfer notice without treating it as a verified payment. */
+    public function requestDepositVerification(int $bookingId, int $customerId): void
+    {
+        $this->db->beginTransaction();
+        try {
+            $bookingStatement = $this->db->prepare(
+                'SELECT id, status, deposit_amount, deposit_received_at
+                 FROM bookings WHERE id = :id AND user_id = :user_id FOR UPDATE'
+            );
+            $bookingStatement->execute(['id' => $bookingId, 'user_id' => $customerId]);
+            $booking = $bookingStatement->fetch(\PDO::FETCH_ASSOC);
+            if ($booking === false || (float) $booking['deposit_amount'] <= 0) {
+                throw new DomainException('deposit_not_found');
+            }
+            if ($booking['deposit_received_at'] !== null) {
+                throw new DomainException('deposit_already_received');
+            }
+            if (!in_array($booking['status'], ['pending', 'confirmed'], true)) {
+                throw new DomainException('deposit_not_payable');
+            }
+
+            $existingNotice = $this->db->prepare(
+                'SELECT id FROM notifications
+                 WHERE user_id IS NULL AND type = :type
+                   AND JSON_UNQUOTE(JSON_EXTRACT(data, "$.booking_id")) = :booking_id
+                 LIMIT 1'
+            );
+            $existingNotice->execute([
+                'type' => 'booking_deposit_claimed',
+                'booking_id' => (string) $bookingId,
+            ]);
+            if ($existingNotice->fetchColumn() === false) {
+                $notice = $this->db->prepare(
+                    'INSERT INTO notifications (user_id, type, title, message, data, is_read, created_at)
+                     VALUES (NULL, :type, :title, :message, :data, 0, CURRENT_TIMESTAMP)'
+                );
+                $notice->execute([
+                    'type' => 'booking_deposit_claimed',
+                    'title' => 'Khách báo đã chuyển tiền cọc #' . $bookingId,
+                    'message' => 'Vui lòng kiểm tra giao dịch cọc ' . number_format((float) $booking['deposit_amount'], 0, ',', '.') . ' ₫ trước khi xác nhận đã nhận.',
+                    'data' => json_encode(['booking_id' => $bookingId, 'customer_id' => $customerId], JSON_UNESCAPED_UNICODE),
+                ]);
+            }
+
+            $this->db->commit();
+        } catch (Throwable $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $exception;
         }
     }
 

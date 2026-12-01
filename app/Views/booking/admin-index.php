@@ -248,7 +248,7 @@ foreach ($bookings as $b) {
                                     <div class="space-y-1">
                                         <?php if (!empty($b['table_code'])): ?>
                                             <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-admin-navy text-white font-mono font-bold text-xs">
-                                                <span><?= View::escape($b['table_code']) ?></span>
+                                                <span><?= View::escape($b['assigned_tables'] ?? $b['table_code']) ?></span>
                                                 <?php if (!empty($b['table_is_vip'])): ?>
                                                     <span class="text-[9px] text-gold uppercase">&bull; VIP</span>
                                                 <?php endif; ?>
