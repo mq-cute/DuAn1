@@ -20,8 +20,10 @@ final class AuthController extends Controller
         if ($user !== null) {
             if (($user['role'] ?? '') === 'admin') {
                 $this->redirect('/admin/dashboard');
-            } elseif (in_array($user['role'] ?? '', ['staff'], true)) {
+            } elseif (($user['role'] ?? '') === 'staff') {
                 $this->redirect('/tables');
+            } elseif (($user['role'] ?? '') === 'kitchen') {
+                $this->redirect('/kitchen');
             }
             $this->redirect('/');
         }
@@ -86,8 +88,10 @@ final class AuthController extends Controller
         if ($user !== null) {
             if (($user['role'] ?? '') === 'admin') {
                 $this->redirect('/admin/dashboard');
-            } elseif (in_array($user['role'] ?? '', ['staff'], true)) {
+            } elseif (($user['role'] ?? '') === 'staff') {
                 $this->redirect('/tables');
+            } elseif (($user['role'] ?? '') === 'kitchen') {
+                $this->redirect('/kitchen');
             }
             $this->redirect('/');
         }

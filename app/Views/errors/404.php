@@ -6,7 +6,8 @@
     $returnUrl = $homeUrl ?? '/';
     $returnLabel = match ($currentUser['role'] ?? '') {
         'kitchen' => 'Quay lại màn hình bếp',
-        'staff', 'admin' => 'Quay lại POS',
+        'admin' => 'Quay lại trang quản trị',
+        'staff' => 'Quay lại POS',
         default => 'Về trang chủ',
     };
     ?>

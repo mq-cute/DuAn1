@@ -6,10 +6,16 @@
     $role = $currentUser['role'] ?? '';
     $returnUrl = match ($role) {
         'kitchen' => '/kitchen',
-        'staff', 'admin' => '/staff/pos',
+        'admin' => '/admin/dashboard',
+        'staff' => '/staff/pos',
         default => '/',
     };
-    $returnLabel = $role === 'kitchen' ? 'Quay lại màn hình bếp' : (in_array($role, ['staff', 'admin'], true) ? 'Quay lại POS' : 'Về trang chủ');
+    $returnLabel = match ($role) {
+        'kitchen' => 'Quay lại màn hình bếp',
+        'admin' => 'Quay lại trang quản trị',
+        'staff' => 'Quay lại POS',
+        default => 'Về trang chủ',
+    };
     ?>
     <a class="status-page__action status-page__action--outline" href="<?= \App\Core\View::escape($returnUrl) ?>"><?= \App\Core\View::escape($returnLabel) ?></a>
 </section>

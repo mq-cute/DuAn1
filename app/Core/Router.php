@@ -60,7 +60,8 @@ final class Router
             'currentUser' => $currentUser,
             'homeUrl' => match ($role) {
                 'kitchen' => '/kitchen',
-                'staff', 'admin' => '/staff/pos',
+                'admin' => '/admin/dashboard',
+                'staff' => '/staff/pos',
                 default => '/',
             },
         ], $layout);
