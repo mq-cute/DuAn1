@@ -349,6 +349,7 @@ Khi thành viên trong nhóm kéo code mới về máy đã cài đặt từ tr�
      mysql -u root -p restaurant_booking < database/migrations/20261127_default_table_deposit_rates.sql
      mysql -u root -p restaurant_booking < database/migrations/20261127_booking_deposit_received.sql
      mysql -u root -p restaurant_booking < database/migrations/20261127_booking_voucher_snapshots.sql
+     mysql -u root -p restaurant_booking < database/migrations/20261128_room_multi_table_booking.sql
      ```
      *(Lưu ý: Không chạy lại tệp `.sql` đã từng import trước đó vì MySQL sẽ báo lỗi trùng cột/khóa ngoại).*
 4. **Kiểm tra lại hệ thống:**
