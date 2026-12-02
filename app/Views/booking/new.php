@@ -144,6 +144,7 @@ foreach ($items as $item) {
             <div class="booking-submit">
                 <p>Trạng thái ban đầu: <strong>Chờ xác nhận</strong>. Yêu cầu không tự động được xác nhận.</p>
                 <div class="booking-actions">
+                    <button class="button button-outline" type="submit" <?= $canSubmit ? '' : 'disabled' ?>>Đặt bàn không cọc</button>
                     <button class="button" type="submit" name="pay_deposit" value="1" <?= $canSubmit ? '' : 'disabled' ?>>Đặt cọc</button>
                 </div>
             </div>
@@ -157,7 +158,7 @@ foreach ($items as $item) {
     const roomChoices = document.querySelectorAll('.room-choice');
     const tableChoices = document.querySelectorAll('.table-choice');
     const roomInput = document.getElementById('selected-room-id');
-    const submitButton = document.querySelector('.booking-submit button[type="submit"]');
+    const submitButtons = document.querySelectorAll('.booking-submit button[type="submit"]');
 
     function refreshSelection() {
         const selectedRoom = roomInput.value;
@@ -177,9 +178,9 @@ foreach ($items as $item) {
         document.getElementById('selected-capacity').textContent = String(capacity);
         document.getElementById('selected-table-fee').textContent = new Intl.NumberFormat('vi-VN').format(fee) + ' đ';
         document.getElementById('remaining-guests').textContent = String(Math.max(0, guestCount - capacity));
-        if (submitButton) {
-            submitButton.disabled = count === 0 || capacity < guestCount;
-        }
+        submitButtons.forEach((btn) => {
+            btn.disabled = count === 0 || capacity < guestCount;
+        });
     }
 
     roomChoices.forEach((choice) => choice.addEventListener('change', () => {
