@@ -181,7 +181,7 @@ final class Table extends BaseModel
     public function allAreas(): array
     {
         $stmt = $this->db->query(
-            'SELECT id, name, description, sort_order
+            'SELECT id, name, description, sort_order, is_active
              FROM dining_areas
              ORDER BY sort_order ASC, name ASC'
         );

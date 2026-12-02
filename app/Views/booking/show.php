@@ -38,6 +38,7 @@ $messages = [
                 <div><dt>Thời gian</dt><dd><?= View::escape(date('d/m/Y', strtotime($booking['booking_date']))) ?> · <?= View::escape(substr((string) $booking['booking_time'], 0, 5)) ?></dd></div>
                 <div><dt>Số khách</dt><dd><?= (int) $booking['number_of_guests'] ?></dd></div>
                 <div><dt>Khu vực & bàn</dt><dd><?= View::escape($booking['area_name'] ?? 'Chưa xếp') ?> · <?= View::escape($booking['table_code'] ?? 'Chưa xếp') ?></dd></div>
+                <?php if (!empty($booking['combo_name'])): ?><div><dt>Gói combo / setup</dt><dd><?= View::escape($booking['combo_name']) ?> (<?= View::currency((string) ($booking['combo_price'] ?? '0')) ?>)</dd></div><?php endif; ?>
                 <?php if ((float) ($booking['deposit_amount'] ?? 0) > 0): ?><div><dt>Tiền đặt cọc</dt><dd><?= View::currency($booking['deposit_amount']) ?></dd></div><?php endif; ?>
                 <div><dt>Người đặt</dt><dd><?= View::escape($booking['customer_name']) ?></dd></div>
                 <div><dt>Số điện thoại</dt><dd><?= View::escape($booking['customer_phone']) ?></dd></div>
