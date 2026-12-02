@@ -216,7 +216,7 @@ final class PaymentController extends Controller
     }
 
     /**
-     * Xác nhận thanh toán Chuyển khoản VietQR
+     * Ghi nhận khách hàng báo đã chuyển khoản VietQR (chỉ chuyển sang chờ xác nhận, KHÔNG tự chốt thanh toán).
      */
     public function vietQrConfirm(string $orderId): void
     {
@@ -229,35 +229,132 @@ final class PaymentController extends Controller
         $db = Database::connection();
         $orderModel = new Order($db);
         $order = $this->findAuthorizedOrder($orderModel, $id, $currentUser);
-        if ($order === null || $order['payment_status'] === 'paid') {
+        if ($order === null) {
             $this->redirect('/account/orders?error=order_not_found');
         }
-        $invoiceModel = new Invoice($db);
 
-        try {
-            $userId = (int)$currentUser['id'];
-            $invoiceId = $invoiceModel->confirmPayment($id, 'transfer', $userId);
+        if ($order['payment_status'] === 'paid') {
+            $invoice = (new Invoice($db))->findByOrderId($id);
+            if ($invoice !== null) {
+                $this->redirect('/invoices/' . $invoice['id'] . '?message=already_paid');
+            }
+            $this->redirect('/account/orders?message=already_paid');
+        }
 
-            // Tạo thông báo xác nhận chuyển khoản
-            $notifModel = new Notification($db);
-            $notifModel->create(
-                $userId,
-                'payment_success',
-                'Xác nhận thanh toán VietQR thành công',
-                'Đơn hàng #' . $id . ' đã được ghi nhận thanh toán qua chuyển khoản VietQR 24/7.',
+        if ($order['payment_status'] === 'unpaid') {
+            $orderModel->markPendingVerification($id);
+            $prebill = (new Invoice($db))->generatePrebillData($id);
+            $amountDue = (float)($prebill['amountDue'] ?? 0);
+
+            (new Notification($db))->create(
+                null,
+                'payment_pending_verification',
+                'Khách báo đã chuyển khoản VietQR',
+                sprintf('Đơn hàng #%d (%s) vừa báo đã chuyển khoản %sđ. Vui lòng đối soát sao kê trước khi xác nhận.', $id, (string)($order['table_code'] ?? ''), number_format($amountDue, 0, ',', '.')),
                 [
                     'order_id' => $id,
-                    'invoice_id' => $invoiceId,
+                    'amount' => $amountDue,
                     'gateway' => 'VietQR Napas 247',
+                    'submitted_by' => (int)$currentUser['id'],
                 ]
             );
-
-            $this->redirect('/invoices/' . $invoiceId . '?message=vietqr_paid');
-        } catch (DomainException $e) {
-            $this->redirect('/payment/checkout/' . $id . '?error=' . urlencode($e->getMessage()));
-        } catch (Throwable $e) {
-            $this->redirect('/payment/checkout/' . $id . '?error=payment_failed');
         }
+
+        $this->redirect('/payment/checkout/' . $id . '?message=vietqr_pending');
+    }
+
+    /**
+     * Webhook xác thực giao dịch chuyển khoản VietQR từ cổng thanh toán / ngân hàng.
+     */
+    public function vietQrWebhook(): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+
+        $paymentConfig = require dirname(__DIR__, 2) . '/config/payment.php';
+        $secret = (string)($paymentConfig['vietqr']['webhook_secret'] ?? '');
+        $rawBody = (string)file_get_contents('php://input');
+
+        if ($secret === '' || !$this->verifyVietQrWebhookAuth($secret, $rawBody)) {
+            http_response_code(401);
+            echo json_encode(['ok' => false, 'message' => 'Unauthorized webhook request']);
+            exit;
+        }
+
+        $payload = json_decode($rawBody, true);
+        if (!is_array($payload)) {
+            $payload = $_POST;
+        }
+
+        $orderId = isset($payload['order_id']) ? (int)$payload['order_id'] : 0;
+        if ($orderId <= 0) {
+            $content = (string)($payload['content'] ?? $payload['description'] ?? '');
+            if (preg_match('/FDS\s*ORD\s*(\d+)/i', $content, $matches) === 1) {
+                $orderId = (int)$matches[1];
+            }
+        }
+
+        $amount = (float)($payload['amount'] ?? $payload['transferAmount'] ?? 0);
+        $transactionId = trim((string)($payload['transaction_id'] ?? $payload['referenceCode'] ?? ''));
+
+        if ($orderId <= 0 || $amount <= 0) {
+            http_response_code(422);
+            echo json_encode(['ok' => false, 'message' => 'Invalid order_id or amount']);
+            exit;
+        }
+
+        $db = Database::connection();
+        $orderModel = new Order($db);
+        $order = $orderModel->findById($orderId);
+        if ($order === null) {
+            http_response_code(404);
+            echo json_encode(['ok' => false, 'message' => 'Order not found']);
+            exit;
+        }
+
+        $invoiceModel = new Invoice($db);
+        if ($order['payment_status'] === 'paid') {
+            $existing = $invoiceModel->findByOrderId($orderId);
+            echo json_encode(['ok' => true, 'message' => 'Order already paid', 'invoice_id' => (int)($existing['id'] ?? 0)]);
+            exit;
+        }
+
+        $prebill = $invoiceModel->generatePrebillData($orderId);
+        $expectedTotal = (float)($prebill['amountDue'] ?? 0);
+        if ($expectedTotal <= 0 || abs($amount - $expectedTotal) >= 0.005) {
+            http_response_code(422);
+            echo json_encode(['ok' => false, 'message' => 'Amount mismatch']);
+            exit;
+        }
+
+        $invoiceId = $invoiceModel->confirmPayment($orderId, 'transfer', null, $transactionId !== '' ? $transactionId : null);
+        echo json_encode(['ok' => true, 'message' => 'Payment confirmed', 'invoice_id' => $invoiceId]);
+        exit;
+    }
+
+    private function verifyVietQrWebhookAuth(string $secret, string $rawBody): bool
+    {
+        $headerSecret = (string)($_SERVER['HTTP_X_WEBHOOK_SECRET'] ?? '');
+        if ($headerSecret !== '' && hash_equals($secret, $headerSecret)) {
+            return true;
+        }
+
+        $authHeader = (string)($_SERVER['HTTP_AUTHORIZATION'] ?? '');
+        if (stripos($authHeader, 'Bearer ') === 0) {
+            $token = trim(substr($authHeader, 7));
+            if ($token !== '' && hash_equals($secret, $token)) {
+                return true;
+            }
+        }
+
+        $signature = (string)($_SERVER['HTTP_X_WEBHOOK_SIGNATURE'] ?? '');
+        if ($signature !== '') {
+            $expected = hash_hmac('sha256', $rawBody, $secret);
+            if (hash_equals($expected, strtolower($signature))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -186,6 +186,43 @@ h1, h2 { font-family: "Playfair Display", Georgia, serif; font-weight: 500; }
 .available-table-body > span:not(.table-code) { color: var(--muted); font-size: 11px; }
 .table-code { color: var(--olive); font-size: 10px; font-weight: 700; letter-spacing: .12em; }
 .capacity-label { margin-top: auto; }
+.booking-filter-summary { margin-top: 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); color: var(--ink); font: 500 13px "Plus Jakarta Sans", Arial, sans-serif; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.room-type-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.room-type-card { padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: #fffdfa; display: flex; flex-direction: column; gap: 10px; transition: border-color .2s, box-shadow .2s, transform .2s; }
+.room-type-card:hover { border-color: var(--primary-action); transform: translateY(-2px); box-shadow: 0 10px 24px rgba(18, 24, 32, .06); }
+.room-type-card.is-selected { border-color: var(--primary-action); box-shadow: 0 0 0 3px rgba(175, 20, 11, .1); }
+.room-type-card.is-full { background: #faf8f6; border-style: dashed; }
+.room-area-tag { color: var(--olive); font: 700 11px "Plus Jakarta Sans", Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.room-type-card h3 { margin: 0; font: 600 20px/1.3 "Playfair Display", Georgia, serif; color: var(--ink); }
+.room-type-desc { margin: 0; color: var(--muted); font: 400 13px/1.55 "Plus Jakarta Sans", Arial, sans-serif; }
+.room-type-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; font: 500 12px "Plus Jakarta Sans", Arial, sans-serif; color: var(--ink); }
+.room-availability-pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: #eef4e8; color: var(--olive); font: 600 12px "Plus Jakarta Sans", Arial, sans-serif; }
+.room-availability-pill.is-empty { background: #fbeae9; color: var(--primary); }
+.btn-room-select { display: inline-flex; width: 100%; min-height: 44px; margin-top: 8px; align-items: center; justify-content: center; padding: 0 18px; border: 1px solid var(--primary-action); border-radius: 12px; background: var(--primary-action); color: #fff; font: 600 14px "Plus Jakarta Sans", Arial, sans-serif; cursor: pointer; transition: background .2s, transform .2s; }
+.btn-room-select:hover { background: var(--primary); transform: translateY(-1px); }
+.btn-room-select.is-secondary { border-color: var(--olive); background: transparent; color: var(--olive); }
+.btn-room-select.is-secondary:hover { background: #f1f5ec; color: var(--olive); }
+.btn-room-select:disabled { border-color: #c8bdb7; background: #e8e1dc; color: #7a6f68; cursor: not-allowed; transform: none; }
+.room-capacity-warning { margin: 0; color: var(--primary); font: 500 12px/1.45 "Plus Jakarta Sans", Arial, sans-serif; }
+.table-cap-tag { display: inline-block; color: var(--ink); font: 600 12px "Plus Jakarta Sans", Arial, sans-serif; }
+.available-table.is-capped { opacity: .62; cursor: not-allowed; }
+.multi-table-summary-box { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
+.multi-table-summary-hint { font-weight: 600; color: var(--primary); }
+.multi-table-summary-hint.is-ready { color: var(--olive); }
+.booking-table-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.booking-table-toolbar-info h3 { margin: 2px 0 0; font: 600 20px/1.3 "Playfair Display", Georgia, serif; color: var(--ink); }
+.btn-booking-back { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 6px; padding: 0 16px; border: 1px solid var(--olive); border-radius: 12px; background: transparent; color: var(--olive); font: 600 14px "Plus Jakarta Sans", Arial, sans-serif; cursor: pointer; transition: background .2s, transform .2s; }
+.btn-booking-back:hover { background: #f1f5ec; transform: translateY(-1px); }
+.available-table.is-unavailable { cursor: not-allowed; opacity: .68; }
+.available-table.is-unavailable .available-table-body { background: #f5f2ef; border-style: dashed; border-color: #d6ccc5; }
+.table-status-badge { display: inline-flex; align-self: flex-start; padding: 3px 8px; border-radius: 999px; font: 600 11px "Plus Jakarta Sans", Arial, sans-serif; }
+.table-status-badge.is-open { background: #eef4e8; color: var(--olive); }
+.table-status-badge.is-busy { background: #fbeae9; color: var(--primary); }
+.table-unavailable-reason { display: block; margin-top: 4px; color: var(--primary); font: 500 12px/1.45 "Plus Jakarta Sans", Arial, sans-serif; }
+@media (max-width: 640px) {
+    .booking-table-toolbar { flex-direction: column; align-items: flex-start; }
+    .btn-booking-back { width: 100%; }
+}
 .preorder-list { display: flex; flex-direction: column; gap: 12px; }
 .preorder-row { padding: 15px; display: grid; grid-template-columns: minmax(140px, .7fr) minmax(220px, 1fr); align-items: center; gap: 9px 18px; border: 1px solid #f1e7e1; border-radius: 11px; }
 .preorder-row > div { display: flex; flex-direction: column; gap: 6px; }

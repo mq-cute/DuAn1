@@ -92,6 +92,167 @@ final class Booking extends BaseModel
         return array_values($rooms);
     }
 
+    /**
+     * Lấy danh sách toàn bộ phòng (loại bàn) đang hoạt động kèm trạng thái khả dụng & lý do từng bàn.
+     */
+    public function availableRoomsWithTables(string $date, string $time, int $guestCount): array
+    {
+        $start = $this->bookingDateTime($date, $time);
+        $end = $start->modify('+' . self::DURATION_MINUTES . ' minutes');
+        $now = new DateTimeImmutable('now', new DateTimeZone(date_default_timezone_get()));
+        $isNearTerm = $start <= $now->modify('+' . self::DURATION_MINUTES . ' minutes');
+
+        $roomRows = $this->db->query(
+            'SELECT r.id AS room_id, r.name AS room_name, r.code AS room_code,
+                    r.description AS room_description,
+                    a.id AS area_id, a.name AS area_name, a.description AS area_description
+             FROM rooms r
+             INNER JOIN dining_areas a ON a.id = r.room_type_id
+             WHERE r.is_active = 1
+               AND a.is_active = 1
+             ORDER BY a.sort_order ASC, r.sort_order ASC, r.id ASC'
+        )->fetchAll();
+
+        if ($roomRows === []) {
+            return [];
+        }
+
+        $tableRows = $this->db->query(
+            'SELECT t.id, t.room_id, t.area_id, t.code, t.name, t.capacity,
+                    t.status, t.is_active, t.is_vip, t.table_fee, t.description
+             FROM restaurant_tables t
+             WHERE t.room_id IS NOT NULL
+             ORDER BY t.capacity ASC, t.code ASC'
+        )->fetchAll();
+
+        $conflictStmt = $this->db->prepare(
+            'SELECT b.id, b.status, b.booking_time, b.actual_arrival_at, b.late_hold_expires_at,
+                    COALESCE(bt.table_id, b.table_id) AS conflict_table_id
+             FROM bookings b
+             LEFT JOIN booking_tables bt ON bt.booking_id = b.id
+             WHERE b.status IN (:pending_status, :confirmed_status, :seated_status, :waiting_status)
+               AND (b.table_id IS NOT NULL OR bt.table_id IS NOT NULL)
+               AND (
+                   (TIMESTAMP(b.booking_date, b.booking_time) < :candidate_end
+                    AND DATE_ADD(TIMESTAMP(b.booking_date, b.booking_time),
+                                 INTERVAL ' . self::DURATION_MINUTES . ' MINUTE) > :candidate_start)
+                   OR (b.actual_arrival_at IS NOT NULL
+                       AND b.actual_arrival_at < :candidate_end_arr
+                       AND DATE_ADD(b.actual_arrival_at,
+                                    INTERVAL ' . self::DURATION_MINUTES . ' MINUTE) > :candidate_start_arr)
+                   OR (b.late_hold_expires_at IS NOT NULL
+                       AND b.late_hold_expires_at > NOW()
+                       AND b.late_hold_expires_at > :candidate_start_hold
+                       AND TIMESTAMP(b.booking_date, b.booking_time) < :candidate_end_hold)
+               )'
+        );
+        $startStr = $start->format('Y-m-d H:i:s');
+        $endStr = $end->format('Y-m-d H:i:s');
+        $conflictStmt->execute([
+            'pending_status' => 'pending',
+            'confirmed_status' => 'confirmed',
+            'seated_status' => 'seated',
+            'waiting_status' => 'waiting_pending',
+            'candidate_start' => $startStr,
+            'candidate_end' => $endStr,
+            'candidate_start_arr' => $startStr,
+            'candidate_end_arr' => $endStr,
+            'candidate_start_hold' => $startStr,
+            'candidate_end_hold' => $endStr,
+        ]);
+
+        $conflictsByTable = [];
+        foreach ($conflictStmt->fetchAll() as $conflict) {
+            $tId = (int) ($conflict['conflict_table_id'] ?? 0);
+            if ($tId > 0 && !isset($conflictsByTable[$tId])) {
+                $conflictsByTable[$tId] = $conflict;
+            }
+        }
+
+        $tablesByRoom = [];
+        foreach ($tableRows as $table) {
+            $rId = (int) ($table['room_id'] ?? 0);
+            if ($rId > 0) {
+                $tablesByRoom[$rId][] = $table;
+            }
+        }
+
+        $nowTs = $now->getTimestamp();
+        $rooms = [];
+        foreach ($roomRows as $roomRow) {
+            $rId = (int) $roomRow['room_id'];
+            $roomTables = $tablesByRoom[$rId] ?? [];
+            $enrichedTables = [];
+            $availableCount = 0;
+            $availableCapacity = 0;
+            $minCap = null;
+            $maxCap = 0;
+
+            foreach ($roomTables as $table) {
+                $tId = (int) $table['id'];
+                $cap = (int) $table['capacity'];
+                $minCap = $minCap === null ? $cap : min($minCap, $cap);
+                $maxCap = max($maxCap, $cap);
+
+                $isAvailable = true;
+                $reason = null;
+                $conflict = $conflictsByTable[$tId] ?? null;
+
+                if ((int) $table['is_active'] !== 1 || (string) $table['status'] === 'locked') {
+                    $isAvailable = false;
+                    $reason = 'Bàn đang bảo trì / tạm ngưng phục vụ';
+                } elseif ($conflict !== null) {
+                    $isAvailable = false;
+                    $holdExpires = $conflict['late_hold_expires_at'] ?? null;
+                    if (!empty($conflict['actual_arrival_at']) || ($conflict['status'] ?? '') === 'seated') {
+                        $reason = 'Đang có khách sử dụng';
+                    } elseif ($holdExpires !== null && strtotime((string) $holdExpires) > $nowTs) {
+                        $reason = 'Đang giữ chỗ chờ khách đến';
+                    } else {
+                        $conflictTime = substr((string) ($conflict['booking_time'] ?? $time), 0, 5);
+                        $reason = 'Đã có khách đặt trước vào khung giờ ' . $conflictTime;
+                    }
+                } elseif ($isNearTerm && !in_array((string) $table['status'], ['empty', 'reserved'], true)) {
+                    $isAvailable = false;
+                    $reason = 'Đang có khách sử dụng';
+                }
+
+                if ($isAvailable) {
+                    $availableCount++;
+                    $availableCapacity += $cap;
+                }
+
+                $table['is_available'] = $isAvailable;
+                $table['unavailable_reason'] = $reason;
+                $table['table_fee_resolved'] = self::resolveTableFee($table['table_fee'] ?? 0, !empty($table['is_vip']));
+                $enrichedTables[] = $table;
+            }
+
+            $desc = trim((string) ($roomRow['room_description'] ?? ''));
+            if ($desc === '') {
+                $desc = trim((string) ($roomRow['area_description'] ?? ''));
+            }
+
+            $rooms[] = [
+                'room_id' => $rId,
+                'room_name' => (string) $roomRow['room_name'],
+                'room_code' => (string) $roomRow['room_code'],
+                'room_description' => $desc,
+                'area_id' => (int) $roomRow['area_id'],
+                'area_name' => (string) $roomRow['area_name'],
+                'total_tables' => count($enrichedTables),
+                'available_count' => $availableCount,
+                'available_capacity' => $availableCapacity,
+                'is_sufficient' => $availableCapacity >= $guestCount,
+                'min_capacity' => $minCap ?? 0,
+                'max_capacity' => $maxCap,
+                'tables' => $enrichedTables,
+            ];
+        }
+
+        return $rooms;
+    }
+
     public function availableTablesForRoom(string $date, string $time, int $roomId): array
     {
         $all = $this->availableTables($date, $time, 1);
@@ -180,12 +341,24 @@ final class Booking extends BaseModel
                      LEFT JOIN booking_tables bt ON bt.booking_id = b.id
                      WHERE b.status IN (:pending_status, :confirmed_status, :seated_status, :waiting_status)
                        AND (b.table_id = :booking_table_id OR bt.table_id = :linked_table_id)
-                       AND TIMESTAMP(b.booking_date, b.booking_time) < :candidate_end
-                       AND DATE_ADD(TIMESTAMP(b.booking_date, b.booking_time),
-                                    INTERVAL ' . self::DURATION_MINUTES . ' MINUTE) > :candidate_start
+                       AND (
+                           (TIMESTAMP(b.booking_date, b.booking_time) < :candidate_end
+                            AND DATE_ADD(TIMESTAMP(b.booking_date, b.booking_time),
+                                         INTERVAL ' . self::DURATION_MINUTES . ' MINUTE) > :candidate_start)
+                           OR (b.actual_arrival_at IS NOT NULL
+                               AND b.actual_arrival_at < :candidate_end_arr
+                               AND DATE_ADD(b.actual_arrival_at,
+                                            INTERVAL ' . self::DURATION_MINUTES . ' MINUTE) > :candidate_start_arr)
+                           OR (b.late_hold_expires_at IS NOT NULL
+                               AND b.late_hold_expires_at > NOW()
+                               AND b.late_hold_expires_at > :candidate_start_hold
+                               AND TIMESTAMP(b.booking_date, b.booking_time) < :candidate_end_hold)
+                       )
                      LIMIT 1
                      FOR UPDATE'
                 );
+                $startStr = $start->format('Y-m-d H:i:s');
+                $endStr = $end->format('Y-m-d H:i:s');
                 $overlapStatement->execute([
                     'booking_table_id' => $tableId,
                     'linked_table_id' => $tableId,
@@ -193,8 +366,12 @@ final class Booking extends BaseModel
                     'confirmed_status' => 'confirmed',
                     'seated_status' => 'seated',
                     'waiting_status' => 'waiting_pending',
-                    'candidate_start' => $start->format('Y-m-d H:i:s'),
-                    'candidate_end' => $end->format('Y-m-d H:i:s'),
+                    'candidate_start' => $startStr,
+                    'candidate_end' => $endStr,
+                    'candidate_start_arr' => $startStr,
+                    'candidate_end_arr' => $endStr,
+                    'candidate_start_hold' => $startStr,
+                    'candidate_end_hold' => $endStr,
                 ]);
                 if ($overlapStatement->fetchColumn() !== false) {
                     throw new DomainException('table_unavailable');
@@ -659,24 +836,6 @@ final class Booking extends BaseModel
         $this->db->beginTransaction();
 
         try {
-            $tableIdStatement = $this->db->prepare(
-                'SELECT table_id FROM bookings WHERE id = :id LIMIT 1'
-            );
-            $tableIdStatement->execute(['id' => $bookingId]);
-            $tableId = $tableIdStatement->fetchColumn();
-            if ($tableId === false || $tableId === null) {
-                throw new DomainException('booking_not_found');
-            }
-
-            $tableStatement = $this->db->prepare(
-                'SELECT id, status FROM restaurant_tables WHERE id = :id FOR UPDATE'
-            );
-            $tableStatement->execute(['id' => $tableId]);
-            $table = $tableStatement->fetch();
-            if ($table === false) {
-                throw new DomainException('booking_not_found');
-            }
-
             $bookingStatement = $this->db->prepare(
                 'SELECT id, user_id, table_id, booking_date, status, voucher_code
                  FROM bookings WHERE id = :id FOR UPDATE'
@@ -685,10 +844,30 @@ final class Booking extends BaseModel
             $booking = $bookingStatement->fetch();
             if (
                 $booking === false
-                || (int) $booking['table_id'] !== (int) $table['id']
                 || ($expectedOwnerId !== null && (int) $booking['user_id'] !== $expectedOwnerId)
             ) {
                 throw new DomainException('booking_not_found');
+            }
+
+            $tableIds = $this->tablesForBookingLocked($bookingId);
+            if ($tableIds === [] && !empty($booking['table_id'])) {
+                $tableIds = [(int) $booking['table_id']];
+            }
+            if ($tableIds === []) {
+                throw new DomainException('booking_not_found');
+            }
+
+            $tableStatement = $this->db->prepare(
+                'SELECT id, status FROM restaurant_tables WHERE id = :id FOR UPDATE'
+            );
+            $tables = [];
+            foreach ($tableIds as $lockedTableId) {
+                $tableStatement->execute(['id' => $lockedTableId]);
+                $tableRow = $tableStatement->fetch();
+                if ($tableRow === false) {
+                    throw new DomainException('booking_not_found');
+                }
+                $tables[] = $tableRow;
             }
 
             $allowedTransitions = [
@@ -705,16 +884,22 @@ final class Booking extends BaseModel
             }
 
             $isToday = $booking['booking_date'] === date('Y-m-d');
-            if ($newStatus === 'confirmed' && $isToday
-                && !in_array($table['status'], ['empty', 'reserved'], true)) {
-                throw new DomainException('table_busy');
+            if ($newStatus === 'confirmed' && $isToday) {
+                foreach ($tables as $t) {
+                    if (!in_array($t['status'], ['empty', 'reserved'], true)) {
+                        throw new DomainException('table_busy');
+                    }
+                }
             }
             if ($newStatus === 'seated' && !$isToday) {
                 throw new DomainException('booking_not_today');
             }
-            if ($newStatus === 'seated'
-                && !in_array($table['status'], ['empty', 'reserved'], true)) {
-                throw new DomainException('table_busy');
+            if ($newStatus === 'seated') {
+                foreach ($tables as $t) {
+                    if (!in_array($t['status'], ['empty', 'reserved'], true)) {
+                        throw new DomainException('table_busy');
+                    }
+                }
             }
 
             $updateBooking = $this->db->prepare(
@@ -730,7 +915,6 @@ final class Booking extends BaseModel
                 'id' => $bookingId,
             ]);
 
-
             $historyStatement = $this->db->prepare(
                 'INSERT INTO booking_status_histories
                     (booking_id, old_status, new_status, changed_by, note)
@@ -744,18 +928,26 @@ final class Booking extends BaseModel
                 'note' => $note,
             ]);
 
-            if ($isToday && $newStatus === 'confirmed' && $table['status'] === 'empty') {
-                $this->setTableStatus((int) $tableId, 'reserved');
+            if ($isToday && $newStatus === 'confirmed') {
+                foreach ($tables as $t) {
+                    if ($t['status'] === 'empty') {
+                        $this->setTableStatus((int) $t['id'], 'reserved');
+                    }
+                }
             } elseif ($newStatus === 'seated') {
-                $this->setTableStatus((int) $tableId, 'in_use');
+                foreach ($tables as $t) {
+                    $this->setTableStatus((int) $t['id'], 'in_use');
+                }
             } elseif ($newStatus === 'completed') {
-                $this->setTableStatus((int) $tableId, 'cleaning');
-            } elseif (
-                $isToday
-                && in_array($newStatus, ['cancelled', 'no_show'], true)
-                && $table['status'] === 'reserved'
-            ) {
-                $this->releaseTableIfNoOtherBooking((int) $tableId, $booking);
+                foreach ($tables as $t) {
+                    $this->setTableStatus((int) $t['id'], 'cleaning');
+                }
+            } elseif ($isToday && in_array($newStatus, ['cancelled', 'no_show'], true)) {
+                foreach ($tables as $t) {
+                    if ($t['status'] === 'reserved') {
+                        $this->releaseTableIfNoOtherBooking((int) $t['id'], $booking);
+                    }
+                }
             }
 
             $this->db->commit();
@@ -1249,15 +1441,17 @@ final class Booking extends BaseModel
     private function releaseTableIfNoOtherBooking(int $tableId, array $booking): void
     {
         $statement = $this->db->prepare(
-            'SELECT 1 FROM bookings
-             WHERE table_id = :table_id
-               AND booking_date = :booking_date
-               AND status IN (:pending_status, :confirmed_status)
-               AND id <> :booking_id
+            'SELECT 1 FROM bookings b
+             LEFT JOIN booking_tables bt ON bt.booking_id = b.id
+             WHERE (b.table_id = :table_id OR bt.table_id = :bt_table_id)
+               AND b.booking_date = :booking_date
+               AND b.status IN (:pending_status, :confirmed_status)
+               AND b.id <> :booking_id
              LIMIT 1'
         );
         $statement->execute([
             'table_id' => $tableId,
+            'bt_table_id' => $tableId,
             'booking_date' => $booking['booking_date'],
             'pending_status' => 'pending',
             'confirmed_status' => 'confirmed',

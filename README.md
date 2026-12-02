@@ -222,14 +222,16 @@ DuAn1/
 │   └── app.php                            # Thiết lập môi trường ứng dụng
 │
 ├── database/
-│   ├── schema.sql                         # Cấu trúc hợp nhất 24 bảng cơ sở dữ liệu
+│   ├── schema.sql                         # Cấu trúc hợp nhất 27 bảng cơ sở dữ liệu
 │   ├── migrations/                        # Các tệp cập nhật cấu trúc DB bổ sung
 │   └── seeders/                           # Dữ liệu mẫu (món ăn, bàn ăn, tài khoản, combo)
 │
 ├── public/
 │   ├── index.php                          # Front Controller duy nhất tiếp nhận request
 │   ├── .htaccess                          # Định tuyến URL về index.php
-│   └── assets/                            # Ảnh món ăn, uploads, hóa đơn PDF, CSS, JS
+│   └── assets/                            # Ảnh món ăn, uploads, CSS, JS
+├── storage/
+│   └── invoices/                          # Lưu trữ bảo mật file PDF hóa đơn (ngoài public/)
 │
 ├── routes/
 │   └── web.php                            # Khai báo tập trung toàn bộ route của hệ thống
@@ -251,10 +253,10 @@ DuAn1/
 
 Hệ thống bao gồm các bảng chính:
 - **`roles` & `users`**: Quản lý tài khoản, mật khẩu băm, vai trò (admin, staff, kitchen, customer).
-- **`dining_areas` & `restaurant_tables`**: Khu vực ẩm thực, bàn ăn, sức chứa, tọa độ sơ đồ, cờ `is_vip`, phụ thu `table_fee`, đặc quyền `vip_privileges`.
+- **`dining_areas`, `rooms` & `restaurant_tables`**: Khu vực ẩm thực, phòng ăn, bàn ăn, sức chứa, tọa độ sơ đồ, cờ `is_vip`, `is_active`, phụ thu `table_fee`, đặc quyền `vip_privileges`.
 - **`categories` & `dishes`**: Danh mục và món ăn, giá niêm yết, thời gian chế biến, trạng thái còn món KDS.
 - **`combo_setups` & `vouchers`**: Gói setup tiệc sinh nhật/kỷ niệm và mã giảm giá voucher.
-- **`bookings` & `booking_details`**: Lượt đặt bàn, thời gian, số khách, pre-order món ăn, tiền đặt cọc và ước tính chi phí.
+- **`bookings`, `booking_details` & `booking_tables`**: Lượt đặt bàn theo phòng/nhiều bàn, thời gian giữ bàn trễ (`late_hold_expires_at`, `actual_arrival_at`), số khách, pre-order món ăn, tiền đặt cọc và ước tính chi phí.
 - **`orders` & `order_items`**: Đơn gọi món tại bàn, chi tiết món ăn, trạng thái chế biến từng món và thời gian phục vụ.
 - **`invoices` & `payments`**: Hóa đơn thanh toán và phương thức giao dịch.
 - **`restaurant_settings`**: Cài đặt giờ mở cửa, VAT, phí dịch vụ, số phút tự động hủy bàn muộn (`auto_release_late_minutes`).
@@ -273,7 +275,7 @@ Hệ thống bao gồm các bảng chính:
 
 > [!IMPORTANT]
 > **Lưu ý về Database (`schema.sql` vs `migrations/`):**  
-> Tệp [`database/schema.sql`](./database/schema.sql) đã được hợp nhất đầy đủ 24 bảng và toàn bộ cột mới nhất (bao gồm `combo_setups`, `vouchers`, `restaurant_settings`, `deposit_received_at`, `voucher_discount_type`...).  
+> Tệp [`database/schema.sql`](./database/schema.sql) đã được hợp nhất đầy đủ 27 bảng và toàn bộ cột mới nhất (bao gồm `rooms`, `booking_tables`, `booking_table_histories`, `combo_setups`, `vouchers`, `restaurant_settings`, `room_id`, `is_active`, `actual_arrival_at`, `late_hold_expires_at`, `deposit_received_at`, `voucher_discount_type`, `pending_verification`...).  
 > - **Cài đặt mới / Reset sạch DB:** Chỉ cần import duy nhất [`database/schema.sql`](./database/schema.sql) rồi chạy seeder (không cần chạy các file trong `database/migrations/`). Lưu ý `schema.sql` có `DROP TABLE IF EXISTS`, sẽ xóa toàn bộ dữ liệu cũ nếu chạy trên DB đang dùng.
 > - **Cập nhật DB cũ sau khi `git pull`:** Xem mục **3. Quy trình cập nhật khi Pull code mới** bên dưới.
 
@@ -349,6 +351,10 @@ Khi thành viên trong nhóm kéo code mới về máy đã cài đặt từ tr�
      mysql -u root -p restaurant_booking < database/migrations/20261127_default_table_deposit_rates.sql
      mysql -u root -p restaurant_booking < database/migrations/20261127_booking_deposit_received.sql
      mysql -u root -p restaurant_booking < database/migrations/20261127_booking_voucher_snapshots.sql
+     mysql -u root -p restaurant_booking < database/migrations/20261128_booking_status_history_waiting_pending.sql
+     mysql -u root -p restaurant_booking < database/migrations/20261128_invoice_voucher_selection.sql
+     mysql -u root -p restaurant_booking < database/migrations/20261128_room_multi_table_booking.sql
+     mysql -u root -p restaurant_booking < database/migrations/20261202_order_payment_pending_verification.sql
      mysql -u root -p restaurant_booking < database/migrations/20261128_room_multi_table_booking.sql
      ```
      *(Lưu ý: Không chạy lại tệp `.sql` đã từng import trước đó vì MySQL sẽ báo lỗi trùng cột/khóa ngoại).*

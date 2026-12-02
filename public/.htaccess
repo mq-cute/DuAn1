@@ -1,6 +1,9 @@
 Options -Indexes
 RewriteEngine On
 
+# Chặn truy cập trực tiếp mọi đường dẫn hóa đơn cũ nếu còn tồn tại
+RewriteRule ^assets/invoices(?:/|$) - [F,L]
+
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ index.php [QSA,L]

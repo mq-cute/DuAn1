@@ -17,6 +17,7 @@ $statusConfig = [
 
 $paymentStatusLabels = [
     'unpaid' => ['label' => 'Chưa thanh toán', 'badge' => 'bg-red-50 text-red-700 border-red-200'],
+    'pending_verification' => ['label' => 'Chờ xác nhận CK', 'badge' => 'bg-amber-50 text-amber-800 border-amber-200'],
     'paid' => ['label' => 'Đã thanh toán', 'badge' => 'bg-emerald-50 text-emerald-700 border-emerald-200'],
     'refunded' => ['label' => 'Đã hoàn tiền', 'badge' => 'bg-stone-100 text-stone-600 border-stone-200'],
 ];

@@ -117,6 +117,15 @@ foreach ($areas as $a) {
 
 $areaMap = $db->query('SELECT name, id FROM dining_areas')->fetchAll(PDO::FETCH_KEY_PAIR);
 
+// 3b. Default Rooms (Mỗi khu vực có ít nhất 1 phòng mặc định để khớp luồng đặt bàn theo phòng)
+$db->exec(
+    "INSERT IGNORE INTO rooms (room_type_id, code, name, description, is_active, sort_order)
+     SELECT a.id, CONCAT('ROOM-AUTO-', a.id), CONCAT('Phòng ', a.name),
+            'Phòng mặc định theo khu vực ẩm thực.', 1, a.sort_order
+     FROM dining_areas a"
+);
+$roomByAreaMap = $db->query('SELECT room_type_id, MIN(id) FROM rooms GROUP BY room_type_id')->fetchAll(PDO::FETCH_KEY_PAIR);
+
 // 4. Restaurant Tables (Bàn ăn thật với sức chứa đa dạng từ 2 đến 12 khách)
 $tables = [
     // Sảnh Vòm Grand Hall
@@ -154,10 +163,12 @@ foreach ($tables as $t) {
     $stmt = $db->prepare('SELECT id FROM restaurant_tables WHERE code = :code');
     $stmt->execute(['code' => $t['code']]);
     $existing = $stmt->fetch();
+    $roomId = $roomByAreaMap[$t['area_id']] ?? null;
     if ($existing) {
-        $update = $db->prepare('UPDATE restaurant_tables SET area_id = :area_id, name = :name, capacity = :capacity, status = :status, position_x = :position_x, position_y = :position_y WHERE id = :id');
+        $update = $db->prepare('UPDATE restaurant_tables SET area_id = :area_id, room_id = COALESCE(room_id, :room_id), name = :name, capacity = :capacity, status = :status, position_x = :position_x, position_y = :position_y WHERE id = :id');
         $update->execute([
             'area_id' => $t['area_id'],
+            'room_id' => $roomId,
             'name' => $t['name'],
             'capacity' => $t['capacity'],
             'status' => $t['status'],
@@ -166,7 +177,8 @@ foreach ($tables as $t) {
             'id' => $existing['id'],
         ]);
     } else {
-        $insert = $db->prepare('INSERT INTO restaurant_tables (area_id, code, name, capacity, status, position_x, position_y) VALUES (:area_id, :code, :name, :capacity, :status, :position_x, :position_y)');
+        $t['room_id'] = $roomId;
+        $insert = $db->prepare('INSERT INTO restaurant_tables (area_id, room_id, code, name, capacity, status, position_x, position_y) VALUES (:area_id, :room_id, :code, :name, :capacity, :status, :position_x, :position_y)');
         $insert->execute($t);
     }
 }
@@ -495,9 +507,10 @@ if ($custUser && $t4 && $v1) {
     $bookingId = $bkCheck->fetchColumn();
 
     if (!$bookingId) {
+        $t4Row = $db->query("SELECT area_id, room_id, table_fee FROM restaurant_tables WHERE id = " . (int)$t4)->fetch(PDO::FETCH_ASSOC);
         $bInsert = $db->prepare(
-            "INSERT INTO bookings (user_id, customer_name, customer_phone, customer_email, booking_date, booking_time, number_of_guests, area_id, table_id, notes, status, created_at)
-             VALUES (:user_id, :name, :phone, :email, :bdate, '19:00:00', 4, 1, :table_id, 'Bàn tiệc gia đình, kỷ niệm ngày cưới', 'seated', NOW())"
+            "INSERT INTO bookings (user_id, customer_name, customer_phone, customer_email, booking_date, booking_time, number_of_guests, area_id, room_id, table_id, notes, status, created_at)
+             VALUES (:user_id, :name, :phone, :email, :bdate, '19:00:00', 4, :area_id, :room_id, :table_id, 'Bàn tiệc gia đình, kỷ niệm ngày cưới', 'seated', NOW())"
         );
         $bInsert->execute([
             'user_id' => $custUser['id'],
@@ -505,9 +518,17 @@ if ($custUser && $t4 && $v1) {
             'phone' => $custUser['phone'] ?? '0901000004',
             'email' => $custUser['email'],
             'bdate' => date('Y-m-d'),
+            'area_id' => $t4Row['area_id'] ?? 1,
+            'room_id' => $t4Row['room_id'] ?? null,
             'table_id' => $t4,
         ]);
         $bookingId = (int) $db->lastInsertId();
+        $btInsert = $db->prepare("INSERT IGNORE INTO booking_tables (booking_id, table_id, table_fee_snapshot) VALUES (:booking_id, :table_id, :fee)");
+        $btInsert->execute([
+            'booking_id' => $bookingId,
+            'table_id' => $t4,
+            'fee' => (float)($t4Row['table_fee'] ?? 0),
+        ]);
     }
 
     // 7.2 Order 1 (Live Active Order: 'preparing' at T-04)

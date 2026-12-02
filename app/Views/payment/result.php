@@ -73,7 +73,7 @@ $ordersUrl = ($currentUser['role'] ?? '') === 'customer' ? '/account/orders' : '
         <div class="payment-result-actions">
             <?php if ($isSuccess && $invoiceId > 0): ?>
                 <a class="payment-result-button primary" href="/invoices/<?= $invoiceId ?>">Xem hóa đơn</a>
-                <a class="payment-result-button secondary" href="/invoices/<?= $invoiceId ?>/pdf" target="_blank" rel="noopener">Tải hóa đơn PDF</a>
+                <a class="payment-result-button secondary" href="/invoices/<?= $invoiceId ?>/download">Tải hóa đơn PDF</a>
             <?php elseif (!$isSuccess && $orderId > 0): ?>
                 <a class="payment-result-button primary" href="/payment/checkout/<?= $orderId ?>">Thử thanh toán lại</a>
             <?php endif; ?>
