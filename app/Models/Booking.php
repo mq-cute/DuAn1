@@ -223,25 +223,41 @@ final class Booking extends BaseModel
                 throw new DomainException('dish_unavailable');
             }
 
+            $comboId = isset($booking['combo_id']) && (int) $booking['combo_id'] > 0
+                ? (int) $booking['combo_id']
+                : null;
+            $comboFee = 0.0;
+            if ($comboId !== null) {
+                $comboStatement = $this->db->prepare(
+                    'SELECT id, price FROM combo_setups WHERE id = :id AND is_active = 1 LIMIT 1 FOR UPDATE'
+                );
+                $comboStatement->execute(['id' => $comboId]);
+                $comboRow = $comboStatement->fetch();
+                if ($comboRow === false) {
+                    throw new DomainException('combo_unavailable');
+                }
+                $comboFee = (float) $comboRow['price'];
+            }
+
             $foodSubtotal = 0.0;
             foreach ($cart as $dishId => $quantity) {
                 $foodSubtotal += (float) $orderableDishes[(int) $dishId]['price'] * (int) $quantity;
             }
+            $estimatedTotal = $tableFee + $comboFee + $foodSubtotal;
             $depositAmount = !empty($booking['pay_deposit'])
-                ? round(($tableFee + $foodSubtotal) * 0.25)
+                ? round($estimatedTotal * 0.25)
                 : 0.0;
-            $estimatedTotal = $tableFee + $foodSubtotal;
 
             $insertBooking = $this->db->prepare(
                 'INSERT INTO bookings
                     (user_id, customer_name, customer_phone, customer_email,
-                     booking_date, booking_time, number_of_guests, area_id, room_id, table_id,
+                     booking_date, booking_time, number_of_guests, area_id, room_id, table_id, combo_id,
                      deposit_amount, voucher_code, voucher_discount_type,
                      voucher_discount_value, voucher_min_order_amount, voucher_max_discount_amount,
                      estimated_total, notes, status)
                  VALUES
                     (:user_id, :customer_name, :customer_phone, :customer_email,
-                     :booking_date, :booking_time, :number_of_guests, :area_id, :room_id, :table_id,
+                     :booking_date, :booking_time, :number_of_guests, :area_id, :room_id, :table_id, :combo_id,
                      :deposit_amount, :voucher_code, :voucher_discount_type,
                      :voucher_discount_value, :voucher_min_order_amount, :voucher_max_discount_amount,
                      :estimated_total, :notes, :status)'
@@ -257,6 +273,7 @@ final class Booking extends BaseModel
                 'area_id' => $areaId,
                 'room_id' => $resolvedRoomId,
                 'table_id' => $tables[0]['id'],
+                'combo_id' => $comboId,
                 'deposit_amount' => $depositAmount,
                 'voucher_code' => null,
                 'voucher_discount_type' => null,
@@ -559,10 +576,12 @@ final class Booking extends BaseModel
     {
         $statement = $this->db->prepare(
             'SELECT b.*, t.code AS table_code, t.name AS table_name,
-                    a.name AS area_name
+                    a.name AS area_name,
+                    c.name AS combo_name, c.price AS combo_price
              FROM bookings b
              LEFT JOIN restaurant_tables t ON t.id = b.table_id
              LEFT JOIN dining_areas a ON a.id = b.area_id
+             LEFT JOIN combo_setups c ON c.id = b.combo_id
              WHERE b.id = :id AND b.user_id = :user_id
              LIMIT 1'
         );

@@ -2,12 +2,21 @@
 use App\Core\View;
 
 $rooms = $rooms ?? [];
+$combos = $combos ?? [];
 $input = $input ?? [];
 $items = $items ?? [];
 $errors = $errors ?? [];
 $hasMissingCartItems = $hasMissingCartItems ?? false;
 $csrfToken = $csrfToken ?? '';
 $today = $today ?? date('Y-m-d');
+$selectedComboId = (int) ($input['combo_id'] ?? 0);
+$selectedCombo = null;
+foreach ($combos as $comboOption) {
+    if ((int) $comboOption['id'] === $selectedComboId) {
+        $selectedCombo = $comboOption;
+        break;
+    }
+}
 
 $canSubmit = $rooms !== []
     && !$hasMissingCartItems
@@ -34,9 +43,16 @@ foreach ($items as $item) {
         <div class="alert alert-error" role="alert">Một số món trong giỏ không còn tồn tại. Vui lòng kiểm tra lại giỏ chọn món.</div>
     <?php endif; ?>
 
+    <?php if ($selectedCombo !== null): ?>
+        <div class="alert alert-success" role="status">
+            Đang áp dụng gói combo / setup: <strong><?= View::escape($selectedCombo['name']) ?></strong> (<?= View::currency((string) $selectedCombo['price']) ?>). Vui lòng chọn ngày giờ để tìm bàn phù hợp.
+        </div>
+    <?php endif; ?>
+
     <section class="booking-step">
         <div class="step-heading"><span>01</span><div><h2>Thời gian & số khách</h2><p>Thời lượng giữ bàn mặc định là 2 giờ.</p></div></div>
         <form action="/bookings/new" method="get" class="booking-search">
+            <input type="hidden" name="combo_id" value="<?= $selectedComboId ?>">
             <div class="form-row">
                 <div>
                     <label for="booking-date">Ngày đến</label>
@@ -113,6 +129,17 @@ foreach ($items as $item) {
                 </div>
                 <label for="booking-notes">Ghi chú chung</label>
                 <textarea id="booking-notes" name="notes" rows="3" maxlength="5000" placeholder="Dị ứng, dịp đặc biệt hoặc yêu cầu khác..."><?= View::escape($input['notes']) ?></textarea>
+                <?php if ($combos !== []): ?>
+                    <label for="combo-id">Gói Combo / Setup tiệc (tùy chọn)</label>
+                    <select id="combo-id" name="combo_id">
+                        <option value="0">-- Không chọn gói combo / setup --</option>
+                        <?php foreach ($combos as $comboOption): ?>
+                            <option value="<?= (int) $comboOption['id'] ?>" <?= $selectedComboId === (int) $comboOption['id'] ? 'selected' : '' ?>>
+                                <?= View::escape($comboOption['name']) ?> (<?= View::currency((string) $comboOption['price']) ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                <?php endif; ?>
             </section>
 
             <section class="booking-step">
