@@ -9,6 +9,7 @@ use App\Core\Controller;
 use App\Core\Csrf;
 use App\Core\Database;
 use App\Models\Booking;
+use App\Models\ComboSetup;
 use App\Models\Dish;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -64,12 +65,18 @@ final class BookingController extends Controller
             }
         }
 
+        $comboId = $this->integerQuery('combo_id') ?? 0;
+        if ($comboId > 0 && (new ComboSetup(Database::connection()))->findActiveById($comboId) === null) {
+            $comboId = 0;
+        }
+
         $this->renderForm($user, [
             'booking_date' => $date,
             'booking_time' => $time,
             'number_of_guests' => $guestCount,
             'room_id' => $this->integerQuery('room_id') ?? 0,
             'table_ids' => [],
+            'combo_id' => $comboId,
             'customer_name' => $user['name'],
             'customer_phone' => '',
             'notes' => '',
@@ -135,6 +142,7 @@ final class BookingController extends Controller
                 'room_id' => $input['room_id'],
                 'table_ids' => $input['table_ids'],
                 'table_id' => $input['table_ids'][0],
+                'combo_id' => $input['combo_id'] > 0 ? $input['combo_id'] : null,
                 'pay_deposit' => isset($_POST['pay_deposit']),
                 'voucher_code' => $input['voucher_code'],
                 'notes' => $input['notes'] === '' ? null : $input['notes'],
@@ -179,6 +187,7 @@ final class BookingController extends Controller
                 'dish_unavailable' => 'Món trong giỏ vừa hết hoặc bị ẩn. Hãy cập nhật giỏ rồi thử lại.',
                 'insufficient_capacity' => 'Tổng sức chứa của các bàn đã chọn chưa đủ số lượng khách.',
                 'table_room_mismatch' => 'Tất cả bàn phải thuộc cùng một phòng.',
+                'combo_unavailable' => 'Gói combo / setup đã chọn không còn hoạt động. Vui lòng chọn gói khác hoặc bỏ chọn.',
                 default => 'Không thể tạo lượt đặt bàn. Vui lòng kiểm tra lại thông tin.',
             };
             $message = match ($exception->getMessage()) {
@@ -348,6 +357,7 @@ final class BookingController extends Controller
             'input' => $input,
             'errors' => $errors,
             'rooms' => $rooms,
+            'combos' => (new ComboSetup($db))->allActive(),
             'items' => $items,
             'hasMissingCartItems' => count($availableDishIds) !== count($cart),
             'csrfToken' => Csrf::token(),
@@ -361,6 +371,7 @@ final class BookingController extends Controller
         $time = $this->stringInput($input, 'booking_time');
         $guestCount = filter_var($input['number_of_guests'] ?? null, FILTER_VALIDATE_INT);
         $roomId = filter_var($input['room_id'] ?? null, FILTER_VALIDATE_INT);
+        $comboId = filter_var($input['combo_id'] ?? null, FILTER_VALIDATE_INT);
         $tableIds = [];
         if (isset($input['table_ids']) && is_array($input['table_ids'])) {
             foreach ($input['table_ids'] as $tableId) {
@@ -387,6 +398,7 @@ final class BookingController extends Controller
             'number_of_guests' => $guestCount !== false && $guestCount !== null ? $guestCount : 0,
             'room_id' => $roomId !== false && $roomId !== null ? (int) $roomId : 0,
             'table_ids' => array_values(array_unique($tableIds)),
+            'combo_id' => $comboId !== false && $comboId !== null && $comboId > 0 ? (int) $comboId : 0,
             'customer_name' => trim($this->stringInput($input, 'customer_name') ?: $user['name']),
             'customer_phone' => trim($this->stringInput($input, 'customer_phone')),
             'notes' => trim($this->stringInput($input, 'notes')),
