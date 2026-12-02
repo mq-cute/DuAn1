@@ -13,10 +13,13 @@ DROP TABLE IF EXISTS `kitchen_tickets`;
 DROP TABLE IF EXISTS `order_status_histories`;
 DROP TABLE IF EXISTS `order_items`;
 DROP TABLE IF EXISTS `orders`;
+DROP TABLE IF EXISTS `booking_table_histories`;
+DROP TABLE IF EXISTS `booking_tables`;
 DROP TABLE IF EXISTS `booking_status_histories`;
 DROP TABLE IF EXISTS `booking_details`;
 DROP TABLE IF EXISTS `bookings`;
 DROP TABLE IF EXISTS `restaurant_tables`;
+DROP TABLE IF EXISTS `rooms`;
 DROP TABLE IF EXISTS `dining_areas`;
 DROP TABLE IF EXISTS `dishes`;
 DROP TABLE IF EXISTS `categories`;
@@ -89,14 +92,32 @@ CREATE TABLE `dining_areas` (
   `name` varchar(150) NOT NULL,
   `description` text,
   `sort_order` int NOT NULL DEFAULT 0,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 6. Restaurant Tables (with VIP configuration)
+-- 6. Rooms (Phòng ăn / không gian con thuộc Khu vực)
+CREATE TABLE `rooms` (
+  `id` bigint PRIMARY KEY AUTO_INCREMENT,
+  `room_type_id` bigint NOT NULL,
+  `code` varchar(30) NOT NULL,
+  `name` varchar(150) NOT NULL,
+  `description` text NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `sort_order` int NOT NULL DEFAULT 0,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY `uq_rooms_code` (`code`),
+  INDEX `idx_rooms_type_active` (`room_type_id`, `is_active`),
+  CONSTRAINT `fk_rooms_type` FOREIGN KEY (`room_type_id`) REFERENCES `dining_areas` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 7. Restaurant Tables (with Room & VIP configuration)
 CREATE TABLE `restaurant_tables` (
   `id` bigint PRIMARY KEY AUTO_INCREMENT,
   `area_id` bigint NOT NULL,
+  `room_id` bigint NULL,
   `code` varchar(20) UNIQUE NOT NULL COMMENT 'ma ban',
   `name` varchar(100) NOT NULL,
   `capacity` int NOT NULL,
@@ -105,11 +126,14 @@ CREATE TABLE `restaurant_tables` (
   `vip_privileges` text NULL,
   `description` text NULL,
   `status` ENUM ('empty', 'reserved', 'in_use', 'serving', 'awaiting_payment', 'cleaning', 'locked') NOT NULL DEFAULT 'empty',
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `position_x` int COMMENT 'vi tri tren so do',
   `position_y` int,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  FOREIGN KEY (`area_id`) REFERENCES `dining_areas` (`id`)
+  INDEX `idx_tables_room_active` (`room_id`, `is_active`),
+  FOREIGN KEY (`area_id`) REFERENCES `dining_areas` (`id`),
+  CONSTRAINT `fk_tables_room` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 7. Combo Setups (Gói sự kiện, tiệc setup độc bản)
@@ -161,6 +185,7 @@ CREATE TABLE `bookings` (
   `booking_time` time NOT NULL,
   `number_of_guests` int NOT NULL,
   `area_id` bigint,
+  `room_id` bigint NULL,
   `table_id` bigint,
   `combo_id` bigint NULL,
   `deposit_amount` decimal(12,2) NOT NULL DEFAULT 0.00,
@@ -174,13 +199,52 @@ CREATE TABLE `bookings` (
   `estimated_total` decimal(12,2) NOT NULL DEFAULT 0.00,
   `notes` text COMMENT 'ghi chu chung',
   `status` ENUM ('pending', 'confirmed', 'seated', 'waiting_pending', 'completed', 'cancelled', 'no_show') NOT NULL DEFAULT 'pending',
+  `actual_arrival_at` datetime NULL,
+  `late_hold_expires_at` datetime NULL,
+  `late_contacted_at` datetime NULL,
+  `late_contact_note` text NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX `idx_bookings_room_status` (`room_id`, `status`),
   FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   FOREIGN KEY (`area_id`) REFERENCES `dining_areas` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_bookings_room` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`) ON DELETE SET NULL,
   FOREIGN KEY (`table_id`) REFERENCES `restaurant_tables` (`id`) ON DELETE SET NULL,
   FOREIGN KEY (`combo_id`) REFERENCES `combo_setups` (`id`) ON DELETE SET NULL,
   FOREIGN KEY (`deposit_received_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Booking Tables (Gán nhiều bàn cho một đơn đặt bàn)
+CREATE TABLE `booking_tables` (
+  `id` bigint PRIMARY KEY AUTO_INCREMENT,
+  `booking_id` bigint NOT NULL,
+  `table_id` bigint NOT NULL,
+  `table_fee_snapshot` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY `uq_booking_table` (`booking_id`, `table_id`),
+  INDEX `idx_booking_tables_table` (`table_id`),
+  CONSTRAINT `fk_booking_tables_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_booking_tables_table` FOREIGN KEY (`table_id`) REFERENCES `restaurant_tables` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Booking Table Histories (Lịch sử đổi bàn của đơn đặt bàn)
+CREATE TABLE `booking_table_histories` (
+  `id` bigint PRIMARY KEY AUTO_INCREMENT,
+  `booking_id` bigint NOT NULL,
+  `room_id` bigint NULL,
+  `old_table_ids` json NULL,
+  `new_table_ids` json NULL,
+  `old_total_fee` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `new_total_fee` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `reason` varchar(2000) NOT NULL,
+  `note` text NULL,
+  `changed_by` bigint NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX `idx_booking_table_histories_booking` (`booking_id`, `created_at`),
+  CONSTRAINT `fk_booking_table_histories_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_booking_table_histories_room` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_booking_table_histories_user` FOREIGN KEY (`changed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 10. Booking Details (Pre-orders)
@@ -217,7 +281,7 @@ CREATE TABLE `orders` (
   `created_by` bigint COMMENT 'nhan vien tao don',
   `customer_name` varchar(150),
   `status` ENUM ('pending', 'confirmed', 'preparing', 'ready', 'served', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
-  `payment_status` ENUM ('unpaid', 'paid', 'refunded') NOT NULL DEFAULT 'unpaid',
+  `payment_status` ENUM ('unpaid', 'pending_verification', 'paid', 'refunded') NOT NULL DEFAULT 'unpaid',
   `total_amount` decimal(12,2) NOT NULL DEFAULT 0,
   `table_fee` decimal(12,2) NOT NULL DEFAULT 0.00,
   `setup_fee` decimal(12,2) NOT NULL DEFAULT 0.00,

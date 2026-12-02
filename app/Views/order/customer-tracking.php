@@ -78,7 +78,12 @@ $isLive = in_array($order['status'], ['pending', 'confirmed', 'preparing', 'read
                 <?= View::escape($orderStatuses[$order['status']] ?? $order['status']) ?>
             </span>
             <span class="payment-badge-sm <?= $order['payment_status'] === 'paid' ? 'pay-paid' : 'pay-unpaid' ?>">
-                <?= $order['payment_status'] === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán' ?>
+                <?= match ($order['payment_status']) {
+                    'paid' => 'Đã thanh toán',
+                    'pending_verification' => 'Chờ xác nhận thanh toán',
+                    'refunded' => 'Đã hoàn tiền',
+                    default => 'Chưa thanh toán',
+                } ?>
             </span>
         </div>
     </header>

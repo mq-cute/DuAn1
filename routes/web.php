@@ -153,6 +153,7 @@ return static function (): \App\Core\Router {
     $router->post('/payment/process/{orderId}', [PaymentController::class, 'processVnPay']);
     $router->get('/payment/vnpay/callback', [PaymentController::class, 'vnpayCallback']);
     $router->post('/payment/vietqr/confirm/{orderId}', [PaymentController::class, 'vietQrConfirm']);
+    $router->post('/payment/vietqr/webhook', [PaymentController::class, 'vietQrWebhook']);
     $router->get('/payment/vnpay/ipn', [PaymentController::class, 'vnpayIpn']);
 
     $router->get('/account/orders/{id}/invoice', [InvoiceController::class, 'showByOrder']);

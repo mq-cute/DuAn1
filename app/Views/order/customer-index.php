@@ -17,6 +17,7 @@ $statusConfig = [
 
 $paymentStatusLabels = [
     'unpaid' => ['label' => 'Chưa thanh toán', 'class' => 'pay-unpaid'],
+    'pending_verification' => ['label' => 'Chờ xác nhận thanh toán', 'class' => 'pay-unpaid'],
     'paid' => ['label' => 'Đã thanh toán', 'class' => 'pay-paid'],
     'refunded' => ['label' => 'Đã hoàn tiền', 'class' => 'pay-refunded'],
 ];

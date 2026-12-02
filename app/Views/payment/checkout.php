@@ -6,6 +6,8 @@ $items = $order['items'] ?? [];
 $totalAmount = (float)($totalAmount ?? 0);
 $vietQr = $vietQr ?? [];
 $paymentError = (string)($_GET['error'] ?? '');
+$paymentMessage = (string)($_GET['message'] ?? '');
+$isPendingVerification = (($order['payment_status'] ?? '') === 'pending_verification');
 $isCustomer = (bool)($isCustomer ?? false);
 ?>
 <?php if ($isCustomer): ?>
@@ -20,6 +22,15 @@ $isCustomer = (bool)($isCustomer ?? false);
     <?php elseif ($paymentError === 'csrf_expired'): ?>
         <div role="alert" class="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900">
             Phiên thanh toán đã hết hạn. Vui lòng thử lại.
+        </div>
+    <?php endif; ?>
+    <?php if ($paymentMessage === 'vietqr_pending' || $isPendingVerification): ?>
+        <div role="status" class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 flex items-start gap-2">
+            <span class="material-symbols-outlined text-[20px] text-amber-700 mt-0.5">hourglass_top</span>
+            <div>
+                <strong class="block">Đơn hàng đang chờ xác nhận thanh toán (Pending Verification)</strong>
+                <span class="text-xs text-amber-900">Hệ thống đã ghi nhận thông báo chuyển khoản VietQR của quý khách. Hóa đơn chính thức sẽ được phát hành ngay sau khi giao dịch được ngân hàng hoặc thu ngân đối soát thành công.</span>
+            </div>
         </div>
     <?php endif; ?>
     <!-- Header -->
@@ -203,13 +214,32 @@ $isCustomer = (bool)($isCustomer ?? false);
                 </div>
 
                 <!-- Confirm Form -->
-                <form method="POST" action="/payment/vietqr/confirm/<?= (int)($order['id'] ?? 0) ?>">
-                    <input type="hidden" name="_csrf_token" value="<?= View::escape($csrfToken) ?>">
-                    <button type="submit" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-bold text-sm hover:from-emerald-700 hover:to-emerald-800 shadow-lg shadow-emerald-900/10 transition flex items-center justify-center gap-2 border-0 cursor-pointer">
-                        <span class="material-symbols-outlined text-[18px]">done_all</span>
-                        <span>Tôi Đã Chuyển Khoản Thành Công</span>
-                    </button>
-                </form>
+                <?php if ($isPendingVerification): ?>
+                    <div class="w-full py-3.5 px-6 rounded-2xl bg-amber-100 border border-amber-300 text-amber-900 font-bold text-sm flex items-center justify-center gap-2">
+                        <span class="material-symbols-outlined text-[18px]">hourglass_top</span>
+                        <span>Đang Chờ Xác Nhận Thanh Toán</span>
+                    </div>
+                <?php else: ?>
+                    <form method="POST" action="/payment/vietqr/confirm/<?= (int)($order['id'] ?? 0) ?>">
+                        <input type="hidden" name="_csrf_token" value="<?= View::escape($csrfToken) ?>">
+                        <button type="submit" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-bold text-sm hover:from-emerald-700 hover:to-emerald-800 shadow-lg shadow-emerald-900/10 transition flex items-center justify-center gap-2 border-0 cursor-pointer">
+                            <span class="material-symbols-outlined text-[18px]">schedule_send</span>
+                            <span>Tôi Đã Chuyển Khoản (Chờ Xác Nhận)</span>
+                        </button>
+                    </form>
+                <?php endif; ?>
+
+                <?php if (!$isCustomer): ?>
+                    <form method="POST" action="/staff/orders/<?= (int)($order['id'] ?? 0) ?>/pay" class="pt-2 border-t border-slate-200">
+                        <input type="hidden" name="_csrf_token" value="<?= View::escape($csrfToken) ?>">
+                        <input type="hidden" name="payment_method" value="transfer">
+                        <input type="hidden" name="table_id" value="<?= (int)($order['table_id'] ?? 0) ?>">
+                        <button type="submit" class="w-full py-3 px-6 rounded-2xl bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 transition flex items-center justify-center gap-2 border-0 cursor-pointer">
+                            <span class="material-symbols-outlined text-[18px]">verified</span>
+                            <span>Thu ngân / Admin: Xác nhận đã nhận tiền chuyển khoản</span>
+                        </button>
+                    </form>
+                <?php endif; ?>
             </div>
 
             <!-- Footer Return Link -->

@@ -66,6 +66,20 @@ final class Order extends BaseModel
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    public function markPendingVerification(int $orderId): bool
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE orders
+             SET payment_status = 'pending_verification',
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id
+               AND payment_status = 'unpaid'"
+        );
+        $stmt->execute(['id' => $orderId]);
+
+        return $stmt->rowCount() > 0;
+    }
+
     public function findById(int $id): ?array
     {
         $stmt = $this->db->prepare(
@@ -93,7 +107,7 @@ final class Order extends BaseModel
              INNER JOIN dining_areas a ON a.id = t.area_id
              WHERE o.table_id = :table_id
                AND o.status NOT IN ('completed', 'cancelled')
-               AND o.payment_status = 'unpaid'
+               AND o.payment_status IN ('unpaid', 'pending_verification')
              ORDER BY o.id DESC
              LIMIT 1"
         );
@@ -180,7 +194,7 @@ final class Order extends BaseModel
                 "SELECT id FROM orders 
                  WHERE table_id = :table_id 
                    AND status NOT IN ('completed', 'cancelled') 
-                   AND payment_status = 'unpaid' 
+                   AND payment_status IN ('unpaid', 'pending_verification') 
                  LIMIT 1 
                  FOR UPDATE"
             );

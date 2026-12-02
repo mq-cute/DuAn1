@@ -51,7 +51,7 @@ final class BookingController extends Controller
         if ($searchRequested) {
             $errors = $this->validateSlot($date, $time, $guestCount);
             if ($errors === []) {
-                $rooms = (new Booking(Database::connection()))->availableTables($date, $time, $guestCount);
+                $rooms = (new Booking(Database::connection()))->availableRoomsWithTables($date, $time, $guestCount);
                 if ($areaId !== null && $areaId > 0) {
                     $rooms = array_values(array_filter(
                         $rooms,
@@ -59,7 +59,7 @@ final class BookingController extends Controller
                     ));
                 }
                 if ($rooms === []) {
-                    $errors[] = 'Không có phòng có đủ bàn khả dụng trong khung giờ này. Vui lòng chọn giờ khác.';
+                    $errors[] = 'Không có khu vực hoặc bàn khả dụng trong khung giờ này. Vui lòng chọn giờ khác.';
                 }
             }
         }
@@ -442,7 +442,7 @@ final class BookingController extends Controller
             return [];
         }
 
-        return (new Booking(Database::connection()))->availableTables(
+        return (new Booking(Database::connection()))->availableRoomsWithTables(
             $input['booking_date'],
             $input['booking_time'],
             $input['number_of_guests']

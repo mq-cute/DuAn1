@@ -17,14 +17,14 @@ final class InvoicePdfService
     {
         $invoiceNumber = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($invoice['invoice_number'] ?? 'INV-' . time()));
         
-        // Ưu tiên lưu trong public/assets/invoices
-        $storageDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'invoices';
+        // Lưu trữ bảo mật ngoài thư mục public/ (tránh truy cập trực tiếp qua HTTP)
+        $storageDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'invoices';
         if (!is_dir($storageDir)) {
             @mkdir($storageDir, 0775, true);
         }
 
         $pdfFilePath = $storageDir . DIRECTORY_SEPARATOR . 'invoice_' . $invoiceNumber . '.pdf';
-        $relativePdfPath = '/assets/invoices/invoice_' . $invoiceNumber . '.pdf';
+        $relativePdfPath = 'storage/invoices/invoice_' . $invoiceNumber . '.pdf';
 
         if (!$forceRegenerate && is_file($pdfFilePath) && filesize($pdfFilePath) > 0) {
             return (string)file_get_contents($pdfFilePath);
