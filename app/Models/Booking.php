@@ -426,27 +426,11 @@ final class Booking extends BaseModel
                 throw new DomainException('dish_unavailable');
             }
 
-            $comboId = isset($booking['combo_id']) && (int) $booking['combo_id'] > 0
-                ? (int) $booking['combo_id']
-                : null;
-            $comboFee = 0.0;
-            if ($comboId !== null) {
-                $comboStatement = $this->db->prepare(
-                    'SELECT id, price FROM combo_setups WHERE id = :id AND is_active = 1 LIMIT 1 FOR UPDATE'
-                );
-                $comboStatement->execute(['id' => $comboId]);
-                $comboRow = $comboStatement->fetch();
-                if ($comboRow === false) {
-                    throw new DomainException('combo_unavailable');
-                }
-                $comboFee = (float) $comboRow['price'];
-            }
-
             $foodSubtotal = 0.0;
             foreach ($cart as $dishId => $quantity) {
                 $foodSubtotal += (float) $orderableDishes[(int) $dishId]['price'] * (int) $quantity;
             }
-            $estimatedTotal = $tableFee + $comboFee + $foodSubtotal;
+            $estimatedTotal = $tableFee + $foodSubtotal;
             $depositAmount = !empty($booking['pay_deposit'])
                 ? round($estimatedTotal * 0.25)
                 : 0.0;
@@ -476,7 +460,7 @@ final class Booking extends BaseModel
                 'area_id' => $areaId,
                 'room_id' => $resolvedRoomId,
                 'table_id' => $tables[0]['id'],
-                'combo_id' => $comboId,
+                'combo_id' => null,
                 'deposit_amount' => $depositAmount,
                 'deposit_status' => $depositAmount > 0 ? 'pending' : 'unpaid',
                 'voucher_code' => null,

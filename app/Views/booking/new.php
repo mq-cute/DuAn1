@@ -2,21 +2,12 @@
 use App\Core\View;
 
 $rooms = $rooms ?? [];
-$combos = $combos ?? [];
 $input = $input ?? [];
 $items = $items ?? [];
 $errors = $errors ?? [];
 $hasMissingCartItems = $hasMissingCartItems ?? false;
 $csrfToken = $csrfToken ?? '';
 $today = $today ?? date('Y-m-d');
-$selectedComboId = (int) ($input['combo_id'] ?? 0);
-$selectedCombo = null;
-foreach ($combos as $comboOption) {
-    if ((int) $comboOption['id'] === $selectedComboId) {
-        $selectedCombo = $comboOption;
-        break;
-    }
-}
 
 $canSubmit = $rooms !== []
     && !$hasMissingCartItems
@@ -43,16 +34,9 @@ foreach ($items as $item) {
         <div class="alert alert-error" role="alert">Một số món trong giỏ không còn tồn tại. Vui lòng kiểm tra lại giỏ chọn món.</div>
     <?php endif; ?>
 
-    <?php if ($selectedCombo !== null): ?>
-        <div class="alert alert-success" role="status">
-            Đang áp dụng gói combo / setup: <strong><?= View::escape($selectedCombo['name']) ?></strong> (<?= View::currency((string) $selectedCombo['price']) ?>). Vui lòng chọn ngày giờ để tìm bàn phù hợp.
-        </div>
-    <?php endif; ?>
-
     <section class="booking-step">
         <div class="step-heading"><span>01</span><div><h2>Thời gian & số khách</h2><p>Thời lượng giữ bàn mặc định là 2 giờ.</p></div></div>
         <form action="/bookings/new" method="get" class="booking-search">
-            <input type="hidden" name="combo_id" value="<?= $selectedComboId ?>">
             <div class="form-row">
                 <div>
                     <label for="booking-date">Ngày đến</label>
@@ -235,17 +219,6 @@ foreach ($items as $item) {
                 </div>
                 <label for="booking-notes">Ghi chú chung</label>
                 <textarea id="booking-notes" name="notes" rows="3" maxlength="5000" placeholder="Dị ứng, dịp đặc biệt hoặc yêu cầu khác..."><?= View::escape($input['notes']) ?></textarea>
-                <?php if ($combos !== []): ?>
-                    <label for="combo-id">Gói Combo / Setup tiệc (tùy chọn)</label>
-                    <select id="combo-id" name="combo_id">
-                        <option value="0" data-price="0">-- Không chọn gói combo / setup --</option>
-                        <?php foreach ($combos as $comboOption): ?>
-                            <option value="<?= (int) $comboOption['id'] ?>" data-price="<?= (int) round((float) $comboOption['price']) ?>" <?= $selectedComboId === (int) $comboOption['id'] ? 'selected' : '' ?>>
-                                <?= View::escape($comboOption['name']) ?> (<?= View::currency((string) $comboOption['price']) ?>)
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                <?php endif; ?>
             </section>
 
             <section class="booking-step">
@@ -280,10 +253,6 @@ foreach ($items as $item) {
                     <div>
                         <dt>Phí phòng (<span id="summary-room-type">Chưa chọn phòng</span>)</dt>
                         <dd id="summary-room-fee">0 ₫</dd>
-                    </div>
-                    <div>
-                        <dt>Gói Combo / Setup</dt>
-                        <dd id="summary-combo-fee">0 ₫</dd>
                     </div>
                     <div>
                         <dt>Món đặt trước</dt>
@@ -327,7 +296,6 @@ foreach ($items as $item) {
     const tableChoices = document.querySelectorAll('.table-choice');
     const selectAllTablesButton = document.getElementById('select-all-tables');
     const partyTableRule = document.getElementById('party-table-rule');
-    const comboSelect = document.getElementById('combo-id');
     const submitButtons = document.querySelectorAll('.booking-submit button[type="submit"]');
     let activeRoomFee = 0;
     let activeRoomTypeLabel = '—';
@@ -376,20 +344,16 @@ foreach ($items as $item) {
     }
 
     function updateCostSummary() {
-        const selectedOption = comboSelect ? comboSelect.options[comboSelect.selectedIndex] : null;
-        const comboFee = selectedOption ? Number(selectedOption.dataset.price || 0) : 0;
-        const estimatedTotal = activeRoomFee + comboFee + foodSubtotal;
+        const estimatedTotal = activeRoomFee + foodSubtotal;
         const depositAmount = Math.round(estimatedTotal * 0.25);
 
         const sumRoomType = document.getElementById('summary-room-type');
         const sumRoomFee = document.getElementById('summary-room-fee');
-        const sumComboFee = document.getElementById('summary-combo-fee');
         const sumTotal = document.getElementById('summary-estimated-total');
         const sumDeposit = document.getElementById('summary-deposit-amount');
 
         if (sumRoomType) sumRoomType.textContent = activeRoomFee > 0 ? activeRoomTypeLabel : 'Chưa chọn phòng';
         if (sumRoomFee) sumRoomFee.textContent = formatVnd(activeRoomFee);
-        if (sumComboFee) sumComboFee.textContent = formatVnd(comboFee);
         if (sumTotal) sumTotal.textContent = formatVnd(estimatedTotal);
         if (sumDeposit) sumDeposit.textContent = formatVnd(depositAmount);
     }
@@ -466,10 +430,6 @@ foreach ($items as $item) {
 
     if (backBtn) {
         backBtn.addEventListener('click', backToRooms);
-    }
-
-    if (comboSelect) {
-        comboSelect.addEventListener('change', updateCostSummary);
     }
 
     tableChoices.forEach((choice) => choice.addEventListener('change', refreshSelection));
