@@ -15,6 +15,7 @@ $typeIcons = [
     'booking_new' => 'calendar_month',
     'booking_confirmed' => 'event_available',
     'booking_cancelled' => 'event_busy',
+    'booking_deposit_paid' => 'paid',
 ];
 ?>
 
@@ -77,6 +78,19 @@ $typeIcons = [
                         <p class="notif-message"><?= View::escape($notif['message']) ?></p>
 
                         <div class="notif-actions">
+                            <?php if (($notif['type'] ?? '') === 'booking_deposit_paid' && $bookingId !== null): ?>
+                                <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800">
+                                    <span class="material-symbols-outlined text-[15px]">verified</span>Đã cọc qua VNPay
+                                </span>
+                                <?php if (in_array(($currentUser['role'] ?? ''), ['staff', 'admin'], true)): ?>
+                                <form action="/admin/bookings/<?= (int)$bookingId ?>/confirm-pos" method="post" class="inline-form">
+                                    <input type="hidden" name="_csrf_token" value="<?= View::escape($csrfToken) ?>">
+                                    <button type="submit" class="button button-small" onclick="return confirm('Chuyển đặt bàn đã thanh toán cọc lên POS?')">
+                                        Chuyển lên POS
+                                    </button>
+                                </form>
+                                <?php endif; ?>
+                            <?php endif; ?>
                             <?php if ($orderId !== null): ?>
                                 <?php
                                 $userRole = $currentUser['role'] ?? 'customer';
@@ -90,8 +104,9 @@ $typeIcons = [
                                     Theo dõi đơn #<?= (int) $orderId ?> →
                                 </a>
                             <?php elseif ($bookingId !== null): ?>
-                                <a class="button button-small button-outline" href="/account/bookings/<?= (int) $bookingId ?>">
-                                    Chi tiết đặt bàn #<?= (int) $bookingId ?> →
+                                <?php $bookingUrl = in_array(($currentUser['role'] ?? ''), ['staff', 'admin'], true) ? '/admin/bookings' : '/account/bookings/' . (int)$bookingId; ?>
+                                <a class="button button-small button-outline" href="<?= $bookingUrl ?>">
+                                    <?= in_array(($currentUser['role'] ?? ''), ['staff', 'admin'], true) ? 'Mở quản lý đặt bàn' : 'Chi tiết đặt bàn #' . (int)$bookingId ?> →
                                 </a>
                             <?php endif; ?>
 

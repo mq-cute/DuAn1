@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Core\View;
 use App\Models\Order;
 
+$tableChangeHistories = $tableChangeHistories ?? [];
+
 $statusConfig = [
     'pending' => ['label' => 'Chờ tiếp nhận', 'badge' => 'bg-stone-100 text-stone-800 border-stone-200'],
     'confirmed' => ['label' => 'Đã tiếp nhận', 'badge' => 'bg-blue-100 text-blue-800 border-blue-200'],
@@ -95,6 +97,25 @@ $trackerStep = match (true) {
             <?php endif; ?>
         </div>
     </div>
+
+    <?php if (!empty($tableChangeHistories)): ?>
+        <details class="rounded-2xl border border-amber-200 bg-white p-4">
+            <summary class="flex cursor-pointer list-none items-center gap-2 font-bold text-amber-900">
+                <span class="material-symbols-outlined">visibility</span>
+                <span>Xem lý do sự cố đổi bàn</span>
+                <span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs"><?= count($tableChangeHistories) ?></span>
+            </summary>
+            <div class="mt-4 space-y-3">
+                <?php foreach ($tableChangeHistories as $change): ?>
+                    <div class="rounded-r-xl border-l-4 border-amber-500 bg-amber-50 p-4 text-sm text-amber-950">
+                        <p class="font-bold"><span class="material-symbols-outlined mr-1 align-middle">warning</span>Đổi bàn sự cố: <?= View::escape(implode(', ', $change['old_table_labels'])) ?> ➔ <?= View::escape(implode(', ', $change['new_table_labels'])) ?></p>
+                        <p class="mt-2"><strong>Lý do đổi bàn (Ghi chú sự cố):</strong> <strong><?= View::escape($change['reason']) ?></strong></p>
+                        <p class="mt-1 text-xs text-amber-800"><?= View::escape($change['staff_name'] ?? 'Nhân viên') ?> · <?= View::escape(date('d/m/Y H:i', strtotime($change['created_at']))) ?></p>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </details>
+    <?php endif; ?>
 
     <!-- Kitchen Progress Tracker for Staff -->
     <?php if ($orderStatus !== 'cancelled'): ?>

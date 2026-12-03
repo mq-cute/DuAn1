@@ -122,6 +122,12 @@ final class BookingController extends Controller
         } elseif (count($input['table_ids']) !== count(array_unique($input['table_ids']))) {
             $errors[] = 'Không được chọn trùng bàn trong một lượt đặt.';
         }
+        if (($input['number_of_guests'] <= 2 && count($input['table_ids']) > 1)) {
+            $errors[] = 'Nhóm từ 1–2 khách chỉ được chọn một bàn.';
+        }
+        if ($this->stringInput($_POST, 'pay_deposit') !== 'vnpay') {
+            $errors[] = 'Đặt bàn cần thanh toán cọc qua VNPay Sandbox.';
+        }
         if ($this->unavailableCartDishes(Cart::contents()) !== []) {
             $errors[] = 'Một hoặc nhiều món trong giỏ đã hết hoặc bị ẩn. Hãy cập nhật giỏ trước khi đặt bàn.';
         }
@@ -151,6 +157,7 @@ final class BookingController extends Controller
             // Tạo thông báo nghiệp vụ thời gian thực
             try {
                 $notifModel = new \App\Models\Notification(Database::connection());
+                $createdBookingForNotice = (new Booking(Database::connection()))->findForStaff($bookingId);
                 // 1. Broadcast thông báo cho Admin & Nhân viên
                 $notifModel->create(
                     null,
@@ -164,6 +171,7 @@ final class BookingController extends Controller
                         'booking_time' => $input['booking_time'],
                         'guests' => $input['number_of_guests'],
                         'phone' => $input['customer_phone'],
+                        'deposit_amount' => (float)($createdBookingForNotice['deposit_amount'] ?? 0),
                     ]
                 );
                 // 2. Thông báo riêng cho tài khoản khách hàng
@@ -186,6 +194,7 @@ final class BookingController extends Controller
                 'table_unavailable' => 'Bàn bạn chọn vừa được người khác đặt hoặc trạng thái bàn đã thay đổi. Danh sách bàn còn phù hợp đã được làm mới; vui lòng chọn lại bàn rồi gửi yêu cầu.',
                 'dish_unavailable' => 'Món trong giỏ vừa hết hoặc bị ẩn. Hãy cập nhật giỏ rồi thử lại.',
                 'insufficient_capacity' => 'Tổng sức chứa của các bàn đã chọn chưa đủ số lượng khách.',
+                'small_party_single_table' => 'Nhóm từ 1–2 khách chỉ được chọn duy nhất một bàn.',
                 'table_room_mismatch' => 'Tất cả bàn phải thuộc cùng một phòng.',
                 'combo_unavailable' => 'Gói combo / setup đã chọn không còn hoạt động. Vui lòng chọn gói khác hoặc bỏ chọn.',
                 default => 'Không thể tạo lượt đặt bàn. Vui lòng kiểm tra lại thông tin.',
@@ -204,9 +213,12 @@ final class BookingController extends Controller
         }
 
         Cart::clear();
-        $this->redirect(isset($_POST['pay_deposit'])
-            ? '/bookings/' . $bookingId . '/deposit'
-            : '/account/bookings/' . $bookingId . '?message=created');
+        $createdBooking = (new Booking(Database::connection()))->findForCustomer($bookingId, (int) $user['id']);
+        $depositAmount = (float) ($createdBooking['deposit_amount'] ?? 0);
+        if ($depositAmount > 0) {
+            $this->redirectToVnPayDeposit($bookingId, $depositAmount);
+        }
+        $this->redirect('/account/bookings/' . $bookingId . '?message=deposit-unavailable');
     }
 
     public function history(): void
@@ -261,33 +273,45 @@ final class BookingController extends Controller
         if (!empty($booking['deposit_received_at'])) {
             $this->redirect('/account/bookings/' . $bookingId . '?message=deposit-received');
         }
-        $qr = (new \App\Services\PaymentGatewayService())->generateVietQr($bookingId, (float) $booking['deposit_amount'], 'FDS DEP ' . $bookingId);
-        $this->render('booking/deposit', ['pageTitle' => 'Đặt cọc đặt bàn', 'currentUser' => $user, 'booking' => $booking, 'vietQr' => $qr, 'csrfToken' => Csrf::token()]);
+        $this->render('booking/deposit', ['pageTitle' => 'Đặt cọc đặt bàn', 'currentUser' => $user, 'booking' => $booking, 'csrfToken' => Csrf::token()]);
     }
 
-    public function confirmDeposit(string $id): void
+    public function payDepositVnPay(string $id): void
     {
         $user = $this->requireRole('customer');
         $bookingId = $this->validId($id);
         if ($bookingId === null || !$this->verifyCsrf()) {
             $this->redirect('/account/bookings?message=invalid');
         }
-        $model = new Booking(Database::connection());
-        $booking = $model->findForCustomer($bookingId, (int) $user['id']);
+        $booking = (new Booking(Database::connection()))->findForCustomer($bookingId, (int) $user['id']);
         if ($booking === null || (float) $booking['deposit_amount'] <= 0) {
             $this->redirect('/account/bookings');
         }
-        try {
-            $model->requestDepositVerification($bookingId, (int) $user['id']);
-        } catch (DomainException $exception) {
-            $message = match ($exception->getMessage()) {
-                'deposit_already_received' => 'deposit-received',
-                'deposit_not_payable' => 'deposit-unavailable',
-                default => 'invalid',
-            };
-            $this->redirect('/account/bookings/' . $bookingId . '?message=' . $message);
+        if (!in_array($booking['status'], ['pending', 'confirmed'], true)) {
+            $this->redirect('/account/bookings/' . $bookingId . '?message=deposit-unavailable');
         }
-        $this->redirect('/account/bookings/' . $bookingId . '?message=deposit-claimed');
+        if (!empty($booking['deposit_received_at'])) {
+            $this->redirect('/account/bookings/' . $bookingId . '?message=deposit-received');
+        }
+
+        $this->redirectToVnPayDeposit($bookingId, (float) $booking['deposit_amount']);
+    }
+
+    private function redirectToVnPayDeposit(int $bookingId, float $depositAmount): void
+    {
+        $clientIp = (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+        $orderInfo = 'Dat coc dat ban FOODIES #' . $bookingId;
+        try {
+            $vnpayUrl = (new \App\Services\PaymentGatewayService())->createVnPaySandboxUrl(
+                $bookingId,
+                $depositAmount,
+                $orderInfo,
+                $clientIp
+            );
+            $this->redirect($vnpayUrl);
+        } catch (DomainException) {
+            $this->redirect('/bookings/' . $bookingId . '/deposit?error=vnpay_unavailable');
+        }
     }
 
     public function cancel(string $id): void

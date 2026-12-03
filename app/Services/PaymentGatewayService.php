@@ -23,7 +23,7 @@ final class PaymentGatewayService
     /**
      * Tạo URL chuyển hướng thanh toán VNPAY chuẩn HMAC-SHA512
      */
-    public function createVnPayUrl(int $orderId, float $amount, string $orderInfo, string $clientIp): string
+    public function createVnPayUrl(int $orderId, float $amount, string $orderInfo, string $clientIp, string $txnPrefix = ''): string
     {
         $vnpay = $this->config['vnpay'] ?? [];
         $tmnCode = trim((string)($vnpay['tmn_code'] ?? ''));
@@ -34,7 +34,7 @@ final class PaymentGatewayService
             throw new DomainException('Chưa cấu hình mã merchant và khóa bí mật VNPAY.');
         }
 
-        $txnRef = (string)$orderId . '_' . time();
+        $txnRef = ($txnPrefix !== '' ? $txnPrefix . '_' : '') . (string)$orderId . '_' . time();
         $vnpAmount = (int)round($amount * 100); // VNPAY yêu cầu nhân 100
 
         $inputData = [
@@ -72,6 +72,17 @@ final class PaymentGatewayService
         return $vnpUrl;
     }
 
+    public function createVnPaySandboxUrl(int $bookingId, float $amount, string $orderInfo, string $clientIp): string
+    {
+        $vnpay = $this->config['vnpay'] ?? [];
+        $host = strtolower((string)(parse_url((string)($vnpay['url'] ?? ''), PHP_URL_HOST) ?: ''));
+        if (empty($vnpay['sandbox']) || $host !== 'sandbox.vnpayment.vn') {
+            throw new DomainException('Đặt cọc chỉ hỗ trợ cấu hình VNPay Sandbox.');
+        }
+
+        return $this->createVnPayUrl($bookingId, $amount, $orderInfo, $clientIp, 'BOOKING');
+    }
+
     /**
      * Xác thực kết quả trả về từ VNPAY qua chữ ký HMAC-SHA512
      */
@@ -102,13 +113,18 @@ final class PaymentGatewayService
         $isSuccess = ($params['vnp_ResponseCode'] ?? '') === '00' && ($params['vnp_TransactionStatus'] ?? '') === '00';
 
         $txnRef = (string)($params['vnp_TxnRef'] ?? '');
-        $orderId = (int)explode('_', $txnRef)[0];
+        $isBooking = str_starts_with($txnRef, 'BOOKING_');
+        $txnParts = explode('_', $txnRef);
+        $entityId = $isBooking ? (int)($txnParts[1] ?? 0) : (int)($txnParts[0] ?? 0);
         $amount = (float)($params['vnp_Amount'] ?? 0) / 100;
 
         return [
             'is_valid' => $isValidSignature,
             'is_success' => $isValidSignature && $isSuccess,
-            'order_id' => $orderId,
+            'type' => $isBooking ? 'booking' : 'order',
+            'order_id' => $entityId,
+            'booking_id' => $isBooking ? $entityId : 0,
+            'txn_ref' => $txnRef,
             'amount' => $amount,
             'transaction_no' => (string)($params['vnp_TransactionNo'] ?? ''),
             'bank_code' => (string)($params['vnp_BankCode'] ?? ''),

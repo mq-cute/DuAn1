@@ -53,12 +53,26 @@ final class BookingAdminController extends Controller
         }
         foreach ($bookings as &$booking) {
             $booking['preorders'] = $preorders[(int) $booking['id']] ?? [];
+            $booking['current_table_ids'] = array_map(
+                static fn(array $table): int => (int)$table['id'],
+                $model->tablesForBooking((int)$booking['id'])
+            );
+        }
+        unset($booking);
+        $tableHistories = $model->tableChangeHistoriesForBookings(array_column($bookings, 'id'));
+        $historiesByBooking = [];
+        foreach ($tableHistories as $history) {
+            $historiesByBooking[(int)$history['booking_id']][] = $history;
+        }
+        foreach ($bookings as &$booking) {
+            $booking['table_change_histories'] = $historiesByBooking[(int)$booking['id']] ?? [];
         }
         unset($booking);
 
         // Lấy danh sách bàn khả dụng để hỗ trợ đổi bàn
         $tableModel = new Table($db);
         $allTables = $tableModel->allWithAreas();
+        $rooms = $tableModel->allRooms();
 
         // Lấy các khu vực để lọc
         $areas = $tableModel->allAreas();
@@ -70,6 +84,7 @@ final class BookingAdminController extends Controller
             'currentUser' => $user,
             'bookings' => $bookings,
             'allTables' => $allTables,
+            'rooms' => $rooms,
             'areas' => $areas,
             'date' => $date,
             'status' => $status,
@@ -153,22 +168,6 @@ final class BookingAdminController extends Controller
         $this->redirect('/admin/bookings?message=' . ($status === 'confirmed' ? 'confirmed' : 'updated'));
     }
 
-    public function receiveDeposit(string $id): void
-    {
-        $user = $this->requireRole('admin', 'staff');
-        $bookingId = filter_var($id, FILTER_VALIDATE_INT);
-        if ($bookingId === false || $bookingId < 1 || !$this->verifyCsrf()) {
-            $this->redirect('/admin/bookings?message=invalid');
-        }
-
-        try {
-            (new Booking(Database::connection()))->markDepositReceived($bookingId, (int) $user['id']);
-            $this->redirect('/admin/bookings?message=deposit-received');
-        } catch (DomainException) {
-            $this->redirect('/admin/bookings?message=deposit-invalid');
-        }
-    }
-
     public function recordLateContact(string $id): void
     {
         $user = $this->requireRole('admin', 'staff');
@@ -206,11 +205,15 @@ final class BookingAdminController extends Controller
 
         $model = new Booking(Database::connection());
         $booking = $model->findForStaff($bookingId);
-        if ($booking === null || empty($booking['table_id'])) {
+        $bookedTables = $booking === null ? [] : $model->tablesForBooking($bookingId);
+        if ($booking === null || (empty($booking['table_id']) && $bookedTables === [])) {
             $this->redirect('/admin/bookings?message=table-not-assigned');
         }
         if (!in_array($booking['status'], ['pending', 'confirmed'], true)) {
             $this->redirect('/admin/bookings?message=invalid-transition');
+        }
+        if ((float) ($booking['deposit_amount'] ?? 0) > 0 && empty($booking['deposit_received_at'])) {
+            $this->redirect('/admin/bookings?message=deposit-invalid');
         }
 
         $details = $model->details($bookingId);
@@ -218,7 +221,6 @@ final class BookingAdminController extends Controller
         foreach ($details as $item) {
             $foodSubtotal += (float) $item['unit_price'] * (int) $item['quantity'];
         }
-        $bookedTables = $model->tablesForBooking($bookingId);
         $tableFee = $bookedTables === []
             ? (float) ($booking['table_fee'] ?? 0)
             : array_sum(array_map(
@@ -227,8 +229,9 @@ final class BookingAdminController extends Controller
             ));
         $setupFee = (float) ($booking['combo_price'] ?? 0);
         $subtotal = $foodSubtotal + $tableFee + $setupFee;
-        $serviceCharge = round($subtotal * 0.05);
-        $tax = round(($subtotal + $serviceCharge) * 0.08);
+        $pricing = (new \App\Models\RestaurantSetting(Database::connection()))->getPricingRates();
+        $serviceCharge = round($subtotal * $pricing['service_charge_rate']);
+        $tax = round($subtotal * $pricing['tax_rate']);
 
         $layout = ($user['role'] ?? '') === 'admin' ? 'layouts/admin' : 'layouts/staff';
         $this->render('booking/confirm-pos', [
@@ -270,6 +273,7 @@ final class BookingAdminController extends Controller
                 'booking_not_found' => 'missing',
                 'table_not_assigned' => 'table-not-assigned',
                 'table_busy' => 'table-busy',
+                'deposit_not_received' => 'deposit-invalid',
                 'invalid_transition' => 'invalid-transition',
                 'booking_not_today' => 'not-today',
                 default => 'cannot-open',
@@ -335,8 +339,12 @@ final class BookingAdminController extends Controller
             }
         }
         $reason = trim($this->stringInput($_POST, 'reason'));
+        $newRoomId = filter_var($_POST['new_room_id'] ?? null, FILTER_VALIDATE_INT);
+        $guestBookingId = filter_var($_POST['booking_id'] ?? null, FILTER_VALIDATE_INT);
 
-        if ($bookingId === false || $newTableIds === [] || $reason === '' || !$this->verifyCsrf()) {
+        if ($bookingId === false || $bookingId < 1 || $guestBookingId !== $bookingId
+            || $newRoomId === false || $newRoomId === null || $newRoomId < 1
+            || $newTableIds === [] || $reason === '' || mb_strlen($reason) > 2000 || !$this->verifyCsrf()) {
             $this->redirect('/admin/bookings?message=invalid');
         }
 
@@ -345,6 +353,7 @@ final class BookingAdminController extends Controller
             $bookingModel->replaceBookingTables(
                 $bookingId,
                 $newTableIds,
+                (int)$newRoomId,
                 (int)$user['id'],
                 $reason,
                 trim($this->stringInput($_POST, 'note'))
@@ -355,6 +364,8 @@ final class BookingAdminController extends Controller
                 'table_busy' => 'table-busy',
                 'booking_not_found' => 'missing',
                 'insufficient_capacity' => 'insufficient-capacity',
+                'small_party_single_table' => 'small-party-single-table',
+                'room_mismatch' => 'invalid',
                 default => 'cannot-change',
             };
             $this->redirect('/admin/bookings?message=' . $msg);

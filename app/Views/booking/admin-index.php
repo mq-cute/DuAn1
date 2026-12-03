@@ -2,6 +2,7 @@
 use App\Core\View;
 
 $areas = $areas ?? [];
+$rooms = $rooms ?? [];
 $allTables = $allTables ?? [];
 $bookings = $bookings ?? [];
 $date = $date ?? '';
@@ -19,6 +20,7 @@ $statusConfig = [
 ];
 
 $messages = [
+    'small-party-single-table' => 'Đơn từ 1–2 khách chỉ được đổi sang đúng 1 bàn.',
     'updated' => 'Cập nhật trạng thái đặt bàn thành công.',
     'confirmed' => 'Đã xác nhận đặt bàn và giữ bàn thành công. Khách hàng đã được thông báo.',
     'invalid' => 'Thông tin không hợp lệ hoặc phiên bảo mật hết hạn.',
@@ -246,7 +248,7 @@ foreach ($bookings as $b) {
                                 <!-- Bàn Gán & Cơ Chế Đổi Bàn -->
                                 <td class="py-4 px-4">
                                     <div class="space-y-1">
-                                        <?php if (!empty($b['table_code'])): ?>
+                                        <?php if (!empty($b['assigned_tables']) || !empty($b['table_code'])): ?>
                                             <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-admin-navy text-white font-mono font-bold text-xs">
                                                 <span><?= View::escape($b['assigned_tables'] ?? $b['table_code']) ?></span>
                                                 <?php if (!empty($b['table_is_vip'])): ?>
@@ -258,10 +260,30 @@ foreach ($bookings as $b) {
                                             <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">Chưa xếp bàn</span>
                                         <?php endif; ?>
 
+                                        <?php if (!empty($b['table_change_histories'])): ?>
+                                            <details class="mt-2">
+                                                <summary class="cursor-pointer list-none inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-900 hover:bg-amber-200">
+                                                    <span class="material-symbols-outlined text-[14px]">visibility</span>
+                                                    <span>Xem lý do sự cố</span><span class="rounded-full bg-amber-200 px-1.5"><?= count($b['table_change_histories']) ?></span>
+                                                </summary>
+                                                <div class="mt-2 space-y-2">
+                                                    <?php foreach ($b['table_change_histories'] as $change): ?>
+                                                        <div class="rounded-r-lg border-l-4 border-amber-500 bg-amber-50 px-2.5 py-2 text-[10px] text-amber-950">
+                                                            <div class="flex items-center gap-1 font-bold"><span class="material-symbols-outlined text-[14px]">warning</span> Đổi bàn sự cố</div>
+                                                            <div class="mt-1 font-semibold"><?= View::escape(implode(', ', $change['old_table_labels'])) ?> ➔ <?= View::escape(implode(', ', $change['new_table_labels'])) ?></div>
+                                                            <div class="mt-1"><?= View::escape($change['old_room_name'] ?? 'Phòng cũ') ?> ➔ <?= View::escape($change['new_room_name'] ?? 'Phòng mới') ?></div>
+                                                            <div class="mt-1"><strong>Lý do đổi bàn (Ghi chú sự cố):</strong> <strong><?= View::escape($change['reason']) ?></strong></div>
+                                                            <div class="mt-1 text-amber-800"><?= View::escape($change['staff_name'] ?? 'Nhân viên') ?> · <?= View::escape(date('d/m/Y H:i', strtotime($change['created_at']))) ?></div>
+                                                        </div>
+                                                    <?php endforeach; ?>
+                                                </div>
+                                            </details>
+                                        <?php endif; ?>
+
                                         <!-- Xếp bàn trước khi xác nhận hoặc đổi bàn khi cần -->
                                         <?php if (in_array($b['status'], ['pending', 'confirmed', 'seated'], true)): ?>
                                             <button type="button" 
-                                                    onclick="openChangeTableModal(<?= (int)$b['id'] ?>, '<?= View::escape($b['table_code'] ?? '') ?>')"
+                                                    onclick="openChangeTableModal(<?= (int)$b['id'] ?>, '<?= View::escape($b['table_code'] ?? '') ?>', '<?= View::escape(implode(',', $b['current_table_ids'] ?? [])) ?>', <?= (int)$b['number_of_guests'] ?>)"
                                                     class="text-[10px] text-gold-dark hover:underline block font-semibold flex items-center gap-0.5 mt-1">
                                                 <span class="material-symbols-outlined text-[12px]"><?= empty($b['table_id']) ? 'add_circle' : 'swap_horiz' ?></span>
                                                 <?= empty($b['table_id']) ? 'Xếp bàn' : 'Đổi bàn sự cố' ?>
@@ -306,9 +328,13 @@ foreach ($bookings as $b) {
                                             : 'Chưa ghi nhận tiền cọc' ?>
                                     </span>
                                     <?php if (!empty($b['deposit_amount']) && (float) $b['deposit_amount'] > 0): ?>
-                                        <span class="text-[10px] <?= !empty($b['deposit_received_at']) ? 'text-emerald-700' : 'text-amber-700' ?> block">
-                                            <?= !empty($b['deposit_received_at']) ? 'Đã nhận cọc' : 'Chờ xác nhận nhận cọc' ?>
-                                        </span>
+                                        <?php if (($b['deposit_status'] ?? '') === 'paid' && ($b['payment_method'] ?? '') === 'VNPAY_SANDBOX'): ?>
+                                            <span class="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800"><span class="material-symbols-outlined text-[13px]">verified</span>Đã cọc qua VNPay</span>
+                                        <?php elseif (($b['deposit_status'] ?? '') === 'failed'): ?>
+                                            <span class="text-[10px] text-rose-700 font-semibold block">VNPay chưa thanh toán</span>
+                                        <?php else: ?>
+                                            <span class="text-[10px] <?= !empty($b['deposit_received_at']) ? 'text-emerald-700' : 'text-amber-700' ?> block"><?= !empty($b['deposit_received_at']) ? 'Đã nhận cọc (cũ)' : 'Chờ thanh toán VNPay' ?></span>
+                                        <?php endif; ?>
                                     <?php endif; ?>
                                 </td>
 
@@ -322,18 +348,23 @@ foreach ($bookings as $b) {
                                 <!-- Thao Tác: Nhận bàn & Mở POS -->
                                 <td class="py-4 px-4 text-right">
                                     <div class="flex items-center justify-end gap-1.5">
-                                        <?php if (!empty($b['deposit_amount']) && (float) $b['deposit_amount'] > 0 && empty($b['deposit_received_at']) && !in_array($b['status'], ['cancelled', 'no_show'], true)): ?>
-                                            <form action="/admin/bookings/<?= (int) $b['id'] ?>/deposit/receive" method="POST" class="inline" onsubmit="return confirm('Xác nhận nhà hàng đã nhận đủ tiền cọc?')">
+                                        <?php
+                                            $hasAssignedTables = !empty($b['assigned_tables']) && $b['assigned_tables'] !== ' · ';
+                                            $needsDeposit = (float) ($b['deposit_amount'] ?? 0) > 0;
+                                            $depositReceived = ($b['deposit_status'] ?? '') === 'paid' || !empty($b['deposit_received_at']);
+                                            $canPushToPos = in_array($b['status'], ['pending', 'confirmed'], true)
+                                                && $hasAssignedTables
+                                                && (!$needsDeposit || $depositReceived)
+                                                && empty($b['has_pos_order']);
+                                        ?>
+                                        <?php if ($canPushToPos): ?>
+                                            <form action="/admin/bookings/<?= (int) $b['id'] ?>/confirm-pos" method="post" class="inline">
                                                 <input type="hidden" name="_csrf_token" value="<?= View::escape($csrfToken) ?>">
-                                                <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-amber-500 text-white text-[10px] font-bold hover:bg-amber-600">Xác nhận đã nhận cọc</button>
+                                                <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[10px] font-bold hover:bg-emerald-700 transition shadow-sm inline-flex items-center gap-1" title="Tiếp nhận và chuyển đặt bàn lên POS">
+                                                    <span class="material-symbols-outlined text-[14px]">point_of_sale</span><span>Đẩy đơn lên POS</span>
+                                                </button>
                                             </form>
-                                        <?php endif; ?>
-                                        <?php if (in_array($b['status'], ['pending', 'confirmed'], true) && !empty($b['table_id'])): ?>
-                                            <a href="/admin/bookings/<?= (int) $b['id'] ?>/confirm-pos" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[10px] font-bold hover:bg-emerald-700 transition shadow-sm inline-flex items-center gap-1" title="Kiểm tra thông tin rồi chuyển đặt bàn vào POS">
-                                                <span class="material-symbols-outlined text-[14px]">point_of_sale</span>
-                                                <span>Xác nhận đặt bàn</span>
-                                            </a>
-                                        <?php elseif ($b['status'] === 'pending' && empty($b['table_id'])): ?>
+                                        <?php elseif (in_array($b['status'], ['pending', 'confirmed'], true) && !$hasAssignedTables): ?>
                                             <span class="text-[9px] text-amber-700 font-semibold">Xếp bàn trước</span>
                                         <?php endif; ?>
 
@@ -360,11 +391,11 @@ foreach ($bookings as $b) {
 
 <!-- ================= MODAL ĐỔI BÀN SỰ CỐ ================= -->
 <div id="changeTableModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
             <h3 class="font-headline font-bold text-lg text-slate-900 flex items-center gap-2">
                 <span class="material-symbols-outlined text-gold">swap_horiz</span>
-                Đổi Bàn Cho Khách (Sự Cố)
+                Đổi bàn sự cố
             </h3>
             <button onclick="closeChangeTableModal()" class="text-slate-400 hover:text-slate-600">
                 <span class="material-symbols-outlined text-[20px]">close</span>
@@ -373,37 +404,22 @@ foreach ($bookings as $b) {
 
         <form id="changeTableForm" method="POST" action="" class="space-y-4 text-xs">
             <input type="hidden" name="_csrf_token" value="<?= View::escape($csrfToken) ?>">
+            <input type="hidden" name="booking_id" id="changeBookingId" value="">
+            <input type="hidden" name="new_room_id" id="newRoomId" value="">
             
-            <p class="text-slate-600">
-                Bàn hiện tại: <strong id="currentTableLabel" class="text-slate-900 font-mono text-sm"></strong>. Chọn bàn mới khả dụng để chuyển tiếp:
-            </p>
-
-            <div>
-                <label class="block font-bold text-slate-700 mb-1">CHỌN BÀN THAY THẾ</label>
-                <select name="new_table_ids[]" multiple required size="6" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
-                    <option value="" disabled>-- Chọn một hoặc nhiều bàn cùng phòng --</option>
-                    <?php foreach ($allTables as $at): 
-                        if (in_array($at['status'], ['in_use', 'serving', 'locked'])) continue;
-                    ?>
-                        <option value="<?= (int)$at['id'] ?>">
-                            <?= View::escape($at['code']) ?> - <?= View::escape($at['name']) ?> (<?= View::escape($at['area_name']) ?>, <?= (int)$at['capacity'] ?> chỗ)
-                            <?= !empty($at['is_vip']) ? ' [VIP]' : '' ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-
-            <div>
-                <label class="block font-bold text-slate-700 mb-1">LÝ DO ĐỔI BÀN (GHI CHÚ SỰ CỐ)</label>
-                <textarea name="reason" rows="2" placeholder="VD: Khách yêu cầu đổi ra gần cửa sổ, bàn bị sự cố điều hòa..." 
-                          class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs resize-none"></textarea>
-            </div>
+            <p class="text-slate-600">Bàn hiện tại: <strong id="currentTableLabel" class="text-slate-900 font-mono"></strong></p>
+            <section><h4 class="mb-2 font-bold text-slate-800">Bước 1 · Chọn Phòng / Khu vực</h4><div id="changeRoomList" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div></section>
+            <section><h4 class="mb-2 font-bold text-slate-800">Bước 2 · Chọn Bàn mới</h4><p id="smallPartyRule" class="mb-2 hidden text-amber-800">Đơn từ 1–2 khách chỉ được đổi sang 1 bàn.</p><div id="changeTableList" class="grid grid-cols-2 sm:grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3"><p class="col-span-full text-slate-500">Chọn phòng trước để xem bàn.</p></div><div class="mt-3 text-slate-600">Đã chọn: <span id="selectedTableChips" class="inline-flex flex-wrap gap-1"></span></div><div class="mt-1 font-bold text-slate-800">Tổng sức chứa: <span id="selectedCapacity">0</span> chỗ</div></section>
+            <section><h4 class="mb-2 font-bold text-slate-800">Bước 3 · Nhập lý do sự cố</h4>
+                <div class="mb-2 flex flex-wrap gap-1.5"><?php foreach (['Hỏng điều hòa','Bàn hỏng/gãy','Kẹt khách/Trùng lịch','Khách yêu cầu thêm chỗ','Sự cố vệ sinh/điện nước'] as $tag): ?><button type="button" class="reason-tag rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-900" data-reason="<?= View::escape($tag) ?>"><?= View::escape($tag) ?></button><?php endforeach; ?></div>
+                <label for="changeReason" class="mb-1 block font-bold text-slate-700">LÝ DO ĐỔI BÀN (GHI CHÚ SỰ CỐ)</label><textarea id="changeReason" name="reason" rows="3" required maxlength="2000" placeholder="Nhập lý do đổi bàn..." class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs"></textarea>
+            </section>
 
             <div class="flex items-center justify-end gap-2 pt-2">
                 <button type="button" onclick="closeChangeTableModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-slate-600 font-semibold hover:bg-slate-50">
                     Hủy bỏ
                 </button>
-                <button type="submit" class="px-5 py-2 bg-admin-navy text-gold rounded-xl font-bold hover:bg-slate-800 transition">
+                <button id="changeTableSubmit" type="submit" disabled class="px-5 py-2 bg-admin-navy text-gold rounded-xl font-bold hover:bg-slate-800 transition disabled:opacity-50">
                     Xác nhận đổi bàn
                 </button>
             </div>
@@ -412,11 +428,38 @@ foreach ($bookings as $b) {
 </div>
 
 <script>
-function openChangeTableModal(bookingId, tableCode) {
+const changeRooms = <?= json_encode(array_map(static fn(array $room): array => ['id'=>(int)$room['id'],'name'=>$room['name']], $rooms), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+const changeTables = <?= json_encode(array_map(static fn(array $table): array => ['id'=>(int)$table['id'],'room_id'=>(int)$table['room_id'],'code'=>$table['code'],'name'=>$table['name'],'capacity'=>(int)$table['capacity'],'status'=>$table['status']], $allTables), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+let selectedChangeTables = new Map(); let excludedChangeTables = new Set(); let activeChangeRoomId = 0; let changeGuestCount = 0;
+function openChangeTableModal(bookingId, tableCode, tableIds = '', guestCount = 0) {
     document.getElementById('currentTableLabel').innerText = tableCode || 'Chưa gán';
     document.getElementById('changeTableForm').action = '/admin/bookings/' + bookingId + '/change-table';
+    document.getElementById('changeBookingId').value = bookingId;
+    changeGuestCount = Number(guestCount) || 0; activeChangeRoomId = 0;
+    document.getElementById('smallPartyRule').classList.toggle('hidden', changeGuestCount > 2);
+    excludedChangeTables = new Set(String(tableIds).split(',').filter(Boolean).map(Number)); selectedChangeTables = new Map(); document.getElementById('changeReason').value = ''; document.getElementById('newRoomId').value = '';
+    document.getElementById('changeRoomList').innerHTML = changeRooms.map(room => `<button type="button" class="change-room rounded-xl border border-slate-200 p-3 text-left font-semibold hover:border-amber-500" data-room="${room.id}">${escapeHtml(room.name)}</button>`).join('');
+    document.querySelectorAll('.change-room').forEach(button => button.addEventListener('click', () => renderChangeTables(Number(button.dataset.room)))); renderChangeTables(0);
     document.getElementById('changeTableModal').classList.remove('hidden');
 }
+function escapeHtml(value) { const node = document.createElement('span'); node.textContent = value; return node.innerHTML; }
+function renderChangeTables(roomId) {
+    const list = document.getElementById('changeTableList'); document.querySelectorAll('.change-room').forEach(button => button.classList.toggle('border-amber-500', Number(button.dataset.room) === roomId));
+    if (!roomId) { list.innerHTML = '<p class="col-span-full text-slate-500">Chọn phòng trước để xem bàn.</p>'; updateChangeSelection(); return; }
+    if (activeChangeRoomId !== roomId) { selectedChangeTables.clear(); activeChangeRoomId = roomId; }
+    document.getElementById('newRoomId').value = roomId;
+    const tables = changeTables.filter(table => table.room_id === roomId);
+    list.innerHTML = tables.map(table => { const available = table.status === 'empty' && !excludedChangeTables.has(table.id); const status = {empty:'Trống',reserved:'Đã đặt trước',in_use:'Đang có khách',serving:'Đang phục vụ',locked:'Tạm khóa',cleaning:'Đang dọn dẹp',awaiting_payment:'Chờ thanh toán'}[table.status] || table.status; const limitReached = changeGuestCount <= 2 && selectedChangeTables.size >= 1 && !selectedChangeTables.has(table.id); return `<label class="rounded-xl border p-3 ${available&&!limitReached?'cursor-pointer border-emerald-200 bg-white':'cursor-not-allowed border-slate-200 bg-slate-100 opacity-60'}"><input class="mr-1.5" type="checkbox" name="new_table_ids[]" value="${table.id}" ${available&&!limitReached?'':'disabled'} ${selectedChangeTables.has(table.id)?'checked':''}><strong>${escapeHtml(table.code)} · ${escapeHtml(table.name)}</strong><span class="mt-1 block text-[10px]">${status} · ${table.capacity} chỗ</span></label>`; }).join('') || '<p class="col-span-full text-slate-500">Phòng này chưa có bàn.</p>';
+    list.querySelectorAll('input[type=checkbox]').forEach(input => input.addEventListener('change', () => { const table = tables.find(item => item.id === Number(input.value)); if (input.checked) selectedChangeTables.set(table.id, table); else selectedChangeTables.delete(table.id); renderChangeTables(activeChangeRoomId); })); updateChangeSelection();
+}
+function updateChangeSelection() {
+    const chips = document.getElementById('selectedTableChips'); chips.innerHTML = [...selectedChangeTables.values()].map(table => `<button type="button" class="rounded-full bg-slate-200 px-2 py-1 font-semibold" data-remove-table="${table.id}">${escapeHtml(table.code)} ×</button>`).join('') || '<span class="text-slate-400">Chưa chọn bàn</span>';
+    chips.querySelectorAll('[data-remove-table]').forEach(button => button.addEventListener('click', () => { const id = Number(button.dataset.removeTable); selectedChangeTables.delete(id); const input = document.querySelector(`input[name="new_table_ids[]"][value="${id}"]`); if (input) input.checked = false; updateChangeSelection(); }));
+    document.getElementById('selectedCapacity').textContent = [...selectedChangeTables.values()].reduce((sum, table) => sum + table.capacity, 0); document.getElementById('changeTableSubmit').disabled = selectedChangeTables.size === 0 || !document.getElementById('changeReason').value.trim();
+}
+document.getElementById('changeReason').addEventListener('input', updateChangeSelection);
+document.querySelectorAll('.reason-tag').forEach(button => button.addEventListener('click', () => { const field = document.getElementById('changeReason'); field.value = field.value ? `${field.value}; ${button.dataset.reason}` : button.dataset.reason; updateChangeSelection(); }));
+document.getElementById('changeTableForm').addEventListener('submit', event => { if (!selectedChangeTables.size || !document.getElementById('changeReason').value.trim()) event.preventDefault(); });
 function closeChangeTableModal() {
     document.getElementById('changeTableModal').classList.add('hidden');
 }

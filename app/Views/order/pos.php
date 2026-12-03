@@ -495,10 +495,16 @@ $formatCurrency = static fn (mixed $amount): string => View::currency(
                             <strong class="text-sm text-on-surface">#<?= (int) $pendingBooking['id'] ?> · <?= View::escape($pendingBooking['customer_name']) ?></strong>
                             <p class="mt-1 text-xs text-on-surface-variant"><?= View::escape($pendingBooking['table_code'] ?? 'Chưa xếp bàn') ?> · <?= $bookingTimestamp === false ? '' : date('d/m/Y H:i', $bookingTimestamp) ?> · <?= (int) $pendingBooking['number_of_guests'] ?> khách</p>
                             <p class="mt-1 text-xs font-semibold text-emerald-700">Tiền cọc: <?= View::currency((string) (int) round((float) ($pendingBooking['deposit_amount'] ?? 0))) ?></p>
+                            <?php if (($pendingBooking['deposit_status'] ?? '') === 'paid' && ($pendingBooking['payment_method'] ?? '') === 'VNPAY_SANDBOX'): ?>
+                                <span class="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800"><span class="material-symbols-outlined text-[13px]">verified</span>Đã cọc qua VNPay</span>
+                            <?php endif; ?>
                         </div>
-                        <a href="/admin/bookings/<?= (int) $pendingBooking['id'] ?>/confirm-pos" class="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800">
-                            <span class="material-symbols-outlined text-[16px]">fact_check</span> Xem form xác nhận
-                        </a>
+                        <form action="/admin/bookings/<?= (int) $pendingBooking['id'] ?>/confirm-pos" method="post" class="shrink-0">
+                            <input type="hidden" name="_csrf_token" value="<?= View::escape($csrfToken) ?>">
+                            <button type="submit" class="inline-flex items-center justify-center gap-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800">
+                                <span class="material-symbols-outlined text-[16px]">point_of_sale</span> Tiếp nhận lên POS
+                            </button>
+                        </form>
                     </article>
                 <?php endforeach; ?>
             </div>

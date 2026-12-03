@@ -20,6 +20,16 @@ final class Booking extends BaseModel
         return $fee > 0 ? $fee : ($isVip ? 200000.0 : 100000.0);
     }
 
+    public static function resolveRoomFee(string $roomType, float|string|null $configuredFee = null): float
+    {
+        $fee = (float) $configuredFee;
+        if ($fee > 0) {
+            return $fee;
+        }
+
+        return $roomType === 'vip' ? 250000.0 : 100000.0;
+    }
+
     public function availableTables(string $date, string $time, int $guestCount): array
     {
         $start = $this->bookingDateTime($date, $time);
@@ -104,7 +114,7 @@ final class Booking extends BaseModel
 
         $roomRows = $this->db->query(
             'SELECT r.id AS room_id, r.name AS room_name, r.code AS room_code,
-                    r.description AS room_description,
+                    r.description AS room_description, r.room_type, r.booking_fee,
                     a.id AS area_id, a.name AS area_name, a.description AS area_description
              FROM rooms r
              INNER JOIN dining_areas a ON a.id = r.room_type_id
@@ -233,11 +243,17 @@ final class Booking extends BaseModel
                 $desc = trim((string) ($roomRow['area_description'] ?? ''));
             }
 
+            $roomType = (string) ($roomRow['room_type'] ?? 'standard');
+            $bookingFee = self::resolveRoomFee($roomType, $roomRow['booking_fee'] ?? 0);
+
             $rooms[] = [
                 'room_id' => $rId,
                 'room_name' => (string) $roomRow['room_name'],
                 'room_code' => (string) $roomRow['room_code'],
                 'room_description' => $desc,
+                'room_type' => $roomType,
+                'room_type_label' => $roomType === 'vip' ? 'Phòng VIP' : 'Phòng Thường',
+                'booking_fee' => $bookingFee,
                 'area_id' => (int) $roomRow['area_id'],
                 'area_name' => (string) $roomRow['area_name'],
                 'total_tables' => count($enrichedTables),
@@ -307,14 +323,17 @@ final class Booking extends BaseModel
             if ($tableIds === []) {
                 throw new DomainException('table_unavailable');
             }
+            if ((int)($booking['number_of_guests'] ?? 0) <= 2 && count($tableIds) !== 1) {
+                throw new DomainException('small_party_single_table');
+            }
 
             $roomId = (int) ($booking['room_id'] ?? 0);
             $capacity = 0;
-            $tableFee = 0.0;
             $tables = [];
             $tableStatement = $this->db->prepare(
                 'SELECT t.id, t.area_id, t.room_id, t.capacity, t.status, t.is_active,
-                        t.is_vip, t.table_fee, r.is_active AS room_is_active
+                        t.is_vip, t.table_fee, r.is_active AS room_is_active,
+                        r.room_type AS room_type, r.booking_fee AS room_booking_fee
                  FROM restaurant_tables t
                  LEFT JOIN rooms r ON r.id = t.room_id
                  WHERE t.id = :id
@@ -323,12 +342,14 @@ final class Booking extends BaseModel
             foreach ($tableIds as $tableId) {
                 $tableStatement->execute(['id' => $tableId]);
                 $table = $tableStatement->fetch();
+                if ($table !== false && $roomId > 0 && (int) $table['room_id'] !== $roomId) {
+                    throw new DomainException('table_room_mismatch');
+                }
                 if (
                     $table === false
                     || (int) $table['is_active'] !== 1
                     || (int) ($table['room_is_active'] ?? 0) !== 1
                     || $table['status'] === 'locked'
-                    || ($roomId > 0 && (int) $table['room_id'] !== $roomId)
                     || ($isNearTerm
                         && !in_array($table['status'], ['empty', 'reserved'], true))
                 ) {
@@ -378,8 +399,8 @@ final class Booking extends BaseModel
                 }
 
                 $tables[] = $table;
-                $capacity += (int) $table['capacity'];
-                $tableFee += self::resolveTableFee($table['table_fee'] ?? 0, !empty($table['is_vip']));
+                $cap = (int) $table['capacity'];
+                $capacity += $cap;
             }
             if ($capacity < (int) $booking['number_of_guests']) {
                 throw new DomainException('insufficient_capacity');
@@ -394,6 +415,11 @@ final class Booking extends BaseModel
                     throw new DomainException('table_room_mismatch');
                 }
             }
+            // Phí phòng tính 1 lần theo lượt đặt (Thường 100.000đ / VIP 250.000đ), không nhân theo số bàn ghép
+            $tableFee = self::resolveRoomFee(
+                (string) ($tables[0]['room_type'] ?? 'standard'),
+                $tables[0]['room_booking_fee'] ?? 0
+            );
 
             $orderableDishes = $this->lockOrderableDishes(array_keys($cart));
             if (count($orderableDishes) !== count($cart)) {
@@ -429,13 +455,13 @@ final class Booking extends BaseModel
                 'INSERT INTO bookings
                     (user_id, customer_name, customer_phone, customer_email,
                      booking_date, booking_time, number_of_guests, area_id, room_id, table_id, combo_id,
-                     deposit_amount, voucher_code, voucher_discount_type,
+                     deposit_amount, deposit_status, voucher_code, voucher_discount_type,
                      voucher_discount_value, voucher_min_order_amount, voucher_max_discount_amount,
                      estimated_total, notes, status)
                  VALUES
                     (:user_id, :customer_name, :customer_phone, :customer_email,
                      :booking_date, :booking_time, :number_of_guests, :area_id, :room_id, :table_id, :combo_id,
-                     :deposit_amount, :voucher_code, :voucher_discount_type,
+                     :deposit_amount, :deposit_status, :voucher_code, :voucher_discount_type,
                      :voucher_discount_value, :voucher_min_order_amount, :voucher_max_discount_amount,
                      :estimated_total, :notes, :status)'
             );
@@ -452,6 +478,7 @@ final class Booking extends BaseModel
                 'table_id' => $tables[0]['id'],
                 'combo_id' => $comboId,
                 'deposit_amount' => $depositAmount,
+                'deposit_status' => $depositAmount > 0 ? 'pending' : 'unpaid',
                 'voucher_code' => null,
                 'voucher_discount_type' => null,
                 'voucher_discount_value' => null,
@@ -468,12 +495,11 @@ final class Booking extends BaseModel
                     (booking_id, table_id, table_fee_snapshot)
                  VALUES (:booking_id, :table_id, :table_fee_snapshot)'
             );
-            foreach ($tables as $table) {
-                $snapshotFee = self::resolveTableFee($table['table_fee'] ?? 0, !empty($table['is_vip']));
+            foreach ($tables as $index => $table) {
                 $bookingTableStatement->execute([
                     'booking_id' => $bookingId,
                     'table_id' => (int) $table['id'],
-                    'table_fee_snapshot' => $snapshotFee,
+                    'table_fee_snapshot' => $index === 0 ? $tableFee : 0.0,
                 ]);
             }
 
@@ -554,10 +580,15 @@ final class Booking extends BaseModel
 
         $sql = 'SELECT b.id, b.user_id, b.customer_name, b.customer_phone, b.customer_email,
                        b.booking_date, b.booking_time, b.number_of_guests, b.notes, b.status,
-                       b.deposit_amount, b.deposit_received_at, b.estimated_total,
-               b.room_id, r.name AS room_name,
+                       b.deposit_amount, b.deposit_status, b.payment_method, b.deposit_transaction_no,
+                       b.deposit_received_at, b.estimated_total,
+                       b.room_id, r.name AS room_name, r.room_type AS room_type,
                        b.created_at, t.id AS table_id, t.code AS table_code,
                        t.name AS table_name, t.table_fee, t.is_vip, a.name AS area_name,
+                       EXISTS(
+                           SELECT 1 FROM orders o
+                           WHERE o.booking_id = b.id AND o.status <> \'cancelled\'
+                       ) AS has_pos_order,
                        COALESCE(
                            (SELECT GROUP_CONCAT(CONCAT(assigned.code, \' - \', assigned.name)
                                                 ORDER BY assigned.code SEPARATOR \', \')
@@ -584,10 +615,12 @@ final class Booking extends BaseModel
         $statement = $this->db->prepare(
             'SELECT b.*, t.code AS table_code, t.name AS table_name,
                     t.table_fee, t.is_vip, a.name AS area_name,
+                    r.name AS room_name, r.room_type AS room_type, r.booking_fee AS room_booking_fee,
                     c.name AS combo_name, c.price AS combo_price
              FROM bookings b
              LEFT JOIN restaurant_tables t ON t.id = b.table_id
              LEFT JOIN dining_areas a ON a.id = b.area_id
+             LEFT JOIN rooms r ON r.id = b.room_id
              LEFT JOIN combo_setups c ON c.id = b.combo_id
              WHERE b.id = :id
              LIMIT 1'
@@ -645,78 +678,44 @@ final class Booking extends BaseModel
         }
     }
 
-    public function markDepositReceived(int $bookingId, int $staffId): void
+    /** Persist a verified VNPay Sandbox deposit. Returns true only for the first successful confirmation. */
+    public function confirmVnPayDeposit(int $bookingId, string $transactionNo): bool
     {
         $statement = $this->db->prepare(
             'UPDATE bookings
-             SET deposit_received_at = COALESCE(deposit_received_at, CURRENT_TIMESTAMP),
-                 deposit_received_by = COALESCE(deposit_received_by, :staff_id),
+             SET deposit_received_at = CURRENT_TIMESTAMP,
+                 deposit_status = "paid",
+                 payment_method = "VNPAY_SANDBOX",
+                 deposit_transaction_no = :transaction_no,
                  updated_at = CURRENT_TIMESTAMP
-             WHERE id = :id AND deposit_amount > 0 AND status NOT IN ("cancelled", "no_show")'
+             WHERE id = :id AND deposit_amount > 0 AND deposit_received_at IS NULL
+               AND status NOT IN ("cancelled", "no_show")'
         );
-        $statement->execute(['id' => $bookingId, 'staff_id' => $staffId]);
+        $statement->execute(['id' => $bookingId, 'transaction_no' => $transactionNo !== '' ? $transactionNo : null]);
         if ($statement->rowCount() === 0) {
-            $check = $this->db->prepare(
-                'SELECT deposit_received_at FROM bookings WHERE id = :id AND deposit_amount > 0 AND status NOT IN ("cancelled", "no_show")'
-            );
+            $check = $this->db->prepare('SELECT deposit_status FROM bookings WHERE id = :id');
             $check->execute(['id' => $bookingId]);
-            if ($check->fetchColumn() === false) {
-                throw new DomainException('deposit_not_receivable');
+            if ($check->fetchColumn() === 'paid') {
+                return false;
             }
+            throw new DomainException('deposit_not_payable');
         }
+
+        $booking = $this->findForStaff($bookingId);
+        if ($booking !== null && ($booking['status'] ?? '') === 'pending') {
+            $note = 'Đã thanh toán đặt cọc qua VNPAY Sandbox' . ($transactionNo !== '' ? '. Mã GD: ' . $transactionNo : '.');
+            $this->transitionStatus($bookingId, 'confirmed', (int)$booking['user_id'], null, $note);
+        }
+        return true;
     }
 
-    /** Record a customer's transfer notice without treating it as a verified payment. */
-    public function requestDepositVerification(int $bookingId, int $customerId): void
+    public function markVnPayDepositFailed(int $bookingId): void
     {
-        $this->db->beginTransaction();
-        try {
-            $bookingStatement = $this->db->prepare(
-                'SELECT id, status, deposit_amount, deposit_received_at
-                 FROM bookings WHERE id = :id AND user_id = :user_id FOR UPDATE'
-            );
-            $bookingStatement->execute(['id' => $bookingId, 'user_id' => $customerId]);
-            $booking = $bookingStatement->fetch(\PDO::FETCH_ASSOC);
-            if ($booking === false || (float) $booking['deposit_amount'] <= 0) {
-                throw new DomainException('deposit_not_found');
-            }
-            if ($booking['deposit_received_at'] !== null) {
-                throw new DomainException('deposit_already_received');
-            }
-            if (!in_array($booking['status'], ['pending', 'confirmed'], true)) {
-                throw new DomainException('deposit_not_payable');
-            }
-
-            $existingNotice = $this->db->prepare(
-                'SELECT id FROM notifications
-                 WHERE user_id IS NULL AND type = :type
-                   AND JSON_UNQUOTE(JSON_EXTRACT(data, "$.booking_id")) = :booking_id
-                 LIMIT 1'
-            );
-            $existingNotice->execute([
-                'type' => 'booking_deposit_claimed',
-                'booking_id' => (string) $bookingId,
-            ]);
-            if ($existingNotice->fetchColumn() === false) {
-                $notice = $this->db->prepare(
-                    'INSERT INTO notifications (user_id, type, title, message, data, is_read, created_at)
-                     VALUES (NULL, :type, :title, :message, :data, 0, CURRENT_TIMESTAMP)'
-                );
-                $notice->execute([
-                    'type' => 'booking_deposit_claimed',
-                    'title' => 'Khách báo đã chuyển tiền cọc #' . $bookingId,
-                    'message' => 'Vui lòng kiểm tra giao dịch cọc ' . number_format((float) $booking['deposit_amount'], 0, ',', '.') . ' ₫ trước khi xác nhận đã nhận.',
-                    'data' => json_encode(['booking_id' => $bookingId, 'customer_id' => $customerId], JSON_UNESCAPED_UNICODE),
-                ]);
-            }
-
-            $this->db->commit();
-        } catch (Throwable $exception) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
-            throw $exception;
-        }
+        $statement = $this->db->prepare(
+            'UPDATE bookings SET deposit_status = "failed", updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id AND deposit_status <> "paid" AND deposit_received_at IS NULL'
+        );
+        $statement->execute(['id' => $bookingId]);
     }
 
     public function preordersForBookings(array $bookingIds): array
@@ -754,10 +753,12 @@ final class Booking extends BaseModel
         $statement = $this->db->prepare(
             'SELECT b.*, t.code AS table_code, t.name AS table_name,
                     a.name AS area_name,
+                    r.name AS room_name, r.room_type AS room_type, r.booking_fee AS room_booking_fee,
                     c.name AS combo_name, c.price AS combo_price
              FROM bookings b
              LEFT JOIN restaurant_tables t ON t.id = b.table_id
              LEFT JOIN dining_areas a ON a.id = b.area_id
+             LEFT JOIN rooms r ON r.id = b.room_id
              LEFT JOIN combo_setups c ON c.id = b.combo_id
              WHERE b.id = :id AND b.user_id = :user_id
              LIMIT 1'
@@ -886,7 +887,11 @@ final class Booking extends BaseModel
             $isToday = $booking['booking_date'] === date('Y-m-d');
             if ($newStatus === 'confirmed' && $isToday) {
                 foreach ($tables as $t) {
-                    if (!in_array($t['status'], ['empty', 'reserved'], true)) {
+                    if (
+                        $t['status'] === 'locked'
+                        || (in_array($t['status'], ['in_use', 'serving', 'awaiting_payment'], true)
+                            && $this->hasActiveConflictOnTable((int) $t['id'], $bookingId))
+                    ) {
                         throw new DomainException('table_busy');
                     }
                 }
@@ -896,7 +901,11 @@ final class Booking extends BaseModel
             }
             if ($newStatus === 'seated') {
                 foreach ($tables as $t) {
-                    if (!in_array($t['status'], ['empty', 'reserved'], true)) {
+                    if (
+                        $t['status'] === 'locked'
+                        || (in_array($t['status'], ['in_use', 'serving', 'awaiting_payment'], true)
+                            && $this->hasActiveConflictOnTable((int) $t['id'], $bookingId))
+                    ) {
                         throw new DomainException('table_busy');
                     }
                 }
@@ -1052,6 +1061,7 @@ final class Booking extends BaseModel
     public function replaceBookingTables(
         int $bookingId,
         array $newTableIds,
+        int $requestedRoomId,
         int $userId,
         string $reason,
         ?string $note = null
@@ -1072,6 +1082,9 @@ final class Booking extends BaseModel
             if ($booking === false) {
                 throw new DomainException('booking_not_found');
             }
+            if ((int)$booking['number_of_guests'] <= 2 && count($newTableIds) !== 1) {
+                throw new DomainException('small_party_single_table');
+            }
 
             $oldTableIds = $this->tablesForBookingLocked($bookingId);
             if ($oldTableIds === []) {
@@ -1083,10 +1096,12 @@ final class Booking extends BaseModel
             $capacity = 0;
             $oldFee = 0.0;
             $newFee = 0.0;
-            $roomId = (int)$booking['room_id'];
+            $roomId = 0;
+            $areaId = 0;
+            $oldRoomId = (int)($booking['room_id'] ?? 0);
 
             $tableStmt = $this->db->prepare(
-                'SELECT id, room_id, capacity, status, is_active, table_fee, is_vip
+                'SELECT id, room_id, area_id, capacity, status, is_active, table_fee, is_vip
                  FROM restaurant_tables WHERE id = :id FOR UPDATE'
             );
             foreach ($newTableIds as $tableId) {
@@ -1095,11 +1110,15 @@ final class Booking extends BaseModel
                 if (
                     $table === false
                     || (int)$table['is_active'] !== 1
-                    || $table['status'] === 'locked'
+                    || $table['status'] !== 'empty'
+                    || (int)($table['room_id'] ?? 0) < 1
+                    || (int)$table['room_id'] !== $requestedRoomId
                     || ($roomId > 0 && (int)$table['room_id'] !== $roomId)
                 ) {
                     throw new DomainException('table_busy');
                 }
+                $roomId = (int)$table['room_id'];
+                $areaId = (int)$table['area_id'];
                 $capacity += (int)$table['capacity'];
                 $newFee += self::resolveTableFee($table['table_fee'] ?? 0, !empty($table['is_vip']));
 
@@ -1130,6 +1149,9 @@ final class Booking extends BaseModel
             if ($capacity < (int)$booking['number_of_guests']) {
                 throw new DomainException('insufficient_capacity');
             }
+            if ($roomId !== $requestedRoomId) {
+                throw new DomainException('room_mismatch');
+            }
             foreach ($oldTableIds as $oldTableId) {
                 $oldStmt = $this->db->prepare(
                     'SELECT table_fee, is_vip FROM restaurant_tables WHERE id = :id'
@@ -1146,6 +1168,21 @@ final class Booking extends BaseModel
 
             $delete = $this->db->prepare('DELETE FROM booking_tables WHERE booking_id = :booking_id');
             $delete->execute(['booking_id' => $bookingId]);
+            $release = $this->db->prepare(
+                'UPDATE restaurant_tables AS t SET status = "empty", updated_at = NOW()
+                 WHERE t.id = :table_id AND t.status IN ("reserved", "in_use", "serving", "awaiting_payment")
+                   AND NOT EXISTS (
+                     SELECT 1 FROM bookings b LEFT JOIN booking_tables bt ON bt.booking_id = b.id
+                     WHERE b.id <> :booking_id AND b.status IN ("pending","confirmed","seated","waiting_pending")
+                       AND (b.table_id = t.id OR bt.table_id = t.id)
+                   ) AND NOT EXISTS (
+                     SELECT 1 FROM orders o WHERE o.table_id = t.id
+                       AND o.status NOT IN ("completed", "cancelled") AND (o.booking_id IS NULL OR o.booking_id <> :order_booking_id)
+                   )'
+            );
+            foreach ($oldTableIds as $oldTableId) {
+                $release->execute(['table_id' => $oldTableId, 'booking_id' => $bookingId, 'order_booking_id' => $bookingId]);
+            }
             $insert = $this->db->prepare(
                 'INSERT INTO booking_tables (booking_id, table_id, table_fee_snapshot)
                  VALUES (:booking_id, :table_id, :table_fee)'
@@ -1167,26 +1204,43 @@ final class Booking extends BaseModel
                 'UPDATE bookings
                  SET table_id = :table_id,
                      room_id = :room_id,
+                     area_id = :area_id,
                      updated_at = NOW()
                  WHERE id = :booking_id'
             );
             $update->execute([
                 'table_id' => $newTableIds[0],
                 'room_id' => $roomId,
+                'area_id' => $areaId,
                 'booking_id' => $bookingId,
             ]);
 
+            $orderTableUpdate = $this->db->prepare(
+                'UPDATE orders SET table_id = :table_id
+                 WHERE booking_id = :booking_id AND status NOT IN ("completed", "cancelled")'
+            );
+            $orderTableUpdate->execute(['table_id' => $newTableIds[0], 'booking_id' => $bookingId]);
+            $newTableStatus = ($booking['status'] === 'seated') ? 'serving' : 'reserved';
+            $setNewTableStatus = $this->db->prepare(
+                'UPDATE restaurant_tables SET status = :status, updated_at = NOW() WHERE id = :id'
+            );
+            foreach ($newTableIds as $newTableId) {
+                $setNewTableStatus->execute(['status' => $newTableStatus, 'id' => $newTableId]);
+            }
+
             $history = $this->db->prepare(
                 'INSERT INTO booking_table_histories
-                    (booking_id, room_id, old_table_ids, new_table_ids,
+                    (booking_id, room_id, old_room_id, new_room_id, old_table_ids, new_table_ids,
                      old_total_fee, new_total_fee, reason, note, changed_by)
                  VALUES
-                    (:booking_id, :room_id, :old_ids, :new_ids,
+                    (:booking_id, :room_id, :old_room_id, :new_room_id, :old_ids, :new_ids,
                      :old_fee, :new_fee, :reason, :note, :changed_by)'
             );
             $history->execute([
                 'booking_id' => $bookingId,
                 'room_id' => $roomId > 0 ? $roomId : null,
+                'old_room_id' => $oldRoomId > 0 ? $oldRoomId : null,
+                'new_room_id' => $roomId > 0 ? $roomId : null,
                 'old_ids' => json_encode($oldTableIds, JSON_UNESCAPED_UNICODE),
                 'new_ids' => json_encode($newTableIds, JSON_UNESCAPED_UNICODE),
                 'old_fee' => $oldFee,
@@ -1209,6 +1263,45 @@ final class Booking extends BaseModel
             }
             throw $exception;
         }
+    }
+
+    public function tableChangeHistoriesForBookings(array $bookingIds): array
+    {
+        $bookingIds = array_values(array_unique(array_filter(array_map('intval', $bookingIds), static fn(int $id): bool => $id > 0)));
+        if ($bookingIds === []) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($bookingIds), '?'));
+        $stmt = $this->db->prepare(
+            "SELECT h.*, u.name AS staff_name,
+                    old_room.name AS old_room_name, new_room.name AS new_room_name
+             FROM booking_table_histories h
+             LEFT JOIN users u ON u.id = h.changed_by
+             LEFT JOIN rooms old_room ON old_room.id = h.old_room_id
+             LEFT JOIN rooms new_room ON new_room.id = h.new_room_id
+             WHERE h.booking_id IN ($placeholders) ORDER BY h.created_at ASC, h.id ASC"
+        );
+        $stmt->execute($bookingIds);
+        $histories = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        $tableIds = [];
+        foreach ($histories as $history) {
+            $tableIds = array_merge($tableIds, json_decode((string)$history['old_table_ids'], true) ?: [], json_decode((string)$history['new_table_ids'], true) ?: []);
+        }
+        $tableIds = array_values(array_unique(array_filter(array_map('intval', $tableIds), static fn(int $id): bool => $id > 0)));
+        $labels = [];
+        if ($tableIds !== []) {
+            $tableStmt = $this->db->prepare('SELECT id, code, name FROM restaurant_tables WHERE id IN (' . implode(',', array_fill(0, count($tableIds), '?')) . ')');
+            $tableStmt->execute($tableIds);
+            foreach ($tableStmt->fetchAll(\PDO::FETCH_ASSOC) as $table) {
+                $labels[(int)$table['id']] = trim($table['code'] . ' - ' . $table['name']);
+            }
+        }
+        foreach ($histories as &$history) {
+            $history['old_table_labels'] = array_values(array_filter(array_map(static fn($id): string => $labels[(int)$id] ?? '', json_decode((string)$history['old_table_ids'], true) ?: [])));
+            $history['new_table_labels'] = array_values(array_filter(array_map(static fn($id): string => $labels[(int)$id] ?? '', json_decode((string)$history['new_table_ids'], true) ?: [])));
+        }
+        unset($history);
+        return $histories;
     }
 
     public function changeBookingTable(int $bookingId, int $newTableId, ?int $userId = null, ?string $reason = null): bool
@@ -1278,24 +1371,27 @@ final class Booking extends BaseModel
             if (!$booking) {
                 throw new DomainException('booking_not_found');
             }
-            if (empty($booking['table_id'])) {
-                throw new DomainException('table_not_assigned');
-            }
             if (!in_array($booking['status'], ['pending', 'confirmed', 'waiting_pending', 'seated'], true)) {
                 throw new DomainException('invalid_transition');
             }
-
-            $tableId = (int) $booking['table_id'];
-            $tableIds = $this->tablesForBookingLocked($bookingId);
-            if ($tableIds === []) {
-                $tableIds = [$tableId];
+            if ((float) ($booking['deposit_amount'] ?? 0) > 0 && empty($booking['deposit_received_at'])) {
+                throw new DomainException('deposit_not_received');
             }
+
+            $tableIds = $this->tablesForBookingLocked($bookingId);
+            if ($tableIds === [] && !empty($booking['table_id'])) {
+                $tableIds = [(int) $booking['table_id']];
+            }
+            if ($tableIds === []) {
+                throw new DomainException('table_not_assigned');
+            }
+            $tableId = $tableIds[0];
+
             $tableLock = $this->db->prepare(
                 'SELECT id, room_id, status, is_active, table_fee, is_vip
                  FROM restaurant_tables WHERE id = :id FOR UPDATE'
             );
-            $tableFee = 0.0;
-            $tableStatus = 'empty';
+            $fallbackTableFee = 0.0;
             foreach ($tableIds as $lockedTableId) {
                 $tableLock->execute(['id' => $lockedTableId]);
                 $table = $tableLock->fetch(\PDO::FETCH_ASSOC);
@@ -1304,12 +1400,12 @@ final class Booking extends BaseModel
                     || (int)$table['is_active'] !== 1
                     || $table['status'] === 'locked'
                     || ((int)$table['room_id'] !== (int)$booking['room_id'] && !empty($booking['room_id']))
-                    || in_array($table['status'], ['in_use', 'serving', 'awaiting_payment'], true)
+                    || (in_array($table['status'], ['in_use', 'serving', 'awaiting_payment'], true)
+                        && $this->hasActiveConflictOnTable($lockedTableId, $bookingId))
                 ) {
                     throw new DomainException('table_busy');
                 }
-                $tableStatus = $table['status'];
-                $tableFee += self::resolveTableFee(
+                $fallbackTableFee += self::resolveTableFee(
                     $table['table_fee'] ?? 0,
                     !empty($table['is_vip'])
                 );
@@ -1329,8 +1425,24 @@ final class Booking extends BaseModel
 
                 return ['order_id' => (int) $existingOrderId, 'table_id' => $tableId];
             }
-            if (in_array($tableStatus, ['in_use', 'serving', 'awaiting_payment'], true)) {
-                throw new DomainException('table_busy');
+
+            // Đồng bộ phí phòng/bàn từ snapshot đã chốt khi đặt bàn (phòng tính 1 lần, không nhân số bàn ghép)
+            $feeStmt = $this->db->prepare(
+                'SELECT COALESCE(SUM(table_fee_snapshot), 0) FROM booking_tables WHERE booking_id = :bid'
+            );
+            $feeStmt->execute(['bid' => $bookingId]);
+            $snapshotFee = (float) $feeStmt->fetchColumn();
+            if ($snapshotFee > 0) {
+                $tableFee = $snapshotFee;
+            } elseif (!empty($booking['room_id'])) {
+                $roomStmt = $this->db->prepare('SELECT room_type, booking_fee FROM rooms WHERE id = :id LIMIT 1');
+                $roomStmt->execute(['id' => (int) $booking['room_id']]);
+                $roomRow = $roomStmt->fetch(\PDO::FETCH_ASSOC);
+                $tableFee = $roomRow !== false
+                    ? self::resolveRoomFee((string) ($roomRow['room_type'] ?? 'standard'), $roomRow['booking_fee'] ?? 0)
+                    : $fallbackTableFee;
+            } else {
+                $tableFee = $fallbackTableFee;
             }
 
             $setupFee = 0.0;
@@ -1354,8 +1466,9 @@ final class Booking extends BaseModel
             $subtotal = $foodTotal + $tableFee + $setupFee;
             $discount = 0.0;
             $billableSubtotal = $subtotal;
-            $serviceCharge = round($billableSubtotal * 0.05, 2);
-            $tax = round(($billableSubtotal + $serviceCharge) * 0.08, 2);
+            $pricing = (new RestaurantSetting($this->db))->getPricingRates();
+            $serviceCharge = round($billableSubtotal * $pricing['service_charge_rate']);
+            $tax = round($billableSubtotal * $pricing['tax_rate']);
             $grandTotal = $billableSubtotal + $serviceCharge + $tax;
 
             $insertOrder = $this->db->prepare(
@@ -1462,6 +1575,43 @@ final class Booking extends BaseModel
             $tableId,
             $statement->fetchColumn() === false ? 'empty' : 'reserved'
         );
+    }
+
+    private function hasActiveConflictOnTable(int $tableId, int $excludeBookingId): bool
+    {
+        $orderStmt = $this->db->prepare(
+            "SELECT 1 FROM orders o
+             LEFT JOIN booking_tables bt ON bt.booking_id = o.booking_id
+             WHERE o.status NOT IN ('completed', 'cancelled')
+               AND o.payment_status IN ('unpaid', 'pending_verification')
+               AND (o.table_id = :tid1 OR bt.table_id = :tid2)
+               AND (o.booking_id IS NULL OR o.booking_id <> :exclude_bid)
+             LIMIT 1"
+        );
+        $orderStmt->execute([
+            'tid1' => $tableId,
+            'tid2' => $tableId,
+            'exclude_bid' => $excludeBookingId,
+        ]);
+        if ($orderStmt->fetchColumn() !== false) {
+            return true;
+        }
+
+        $bookingStmt = $this->db->prepare(
+            "SELECT 1 FROM bookings b
+             LEFT JOIN booking_tables bt ON bt.booking_id = b.id
+             WHERE b.id <> :exclude_bid
+               AND b.status = 'seated'
+               AND (b.table_id = :tid1 OR bt.table_id = :tid2)
+             LIMIT 1"
+        );
+        $bookingStmt->execute([
+            'exclude_bid' => $excludeBookingId,
+            'tid1' => $tableId,
+            'tid2' => $tableId,
+        ]);
+
+        return $bookingStmt->fetchColumn() !== false;
     }
 
     private function setTableStatus(int $tableId, string $status): void
