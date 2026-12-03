@@ -51,7 +51,6 @@ Hệ thống được thiết kế theo tiêu chuẩn nhận diện thương hi�
 ## 👥 PHÂN QUYỀN & 5 NHÓM NGƯỜI DÙNG (ACTORS)
 
 1. **Khách vãng lai (Guest):**
-   - Xem trang chủ giới thiệu nhà hàng, di sản ẩm thực, dịch vụ setup độc bản.
    - Xem thực đơn theo danh mục, tìm kiếm và lọc món ăn, xem chi tiết món.
    - Đăng ký và đăng nhập tài khoản.
 
@@ -88,7 +87,6 @@ Hệ thống được thiết kế theo tiêu chuẩn nhận diện thương hi�
 - **Hero Banner:** Tiêu đề *"Nghệ Thuật Ẩm Thực Đương Đại"*, thanh tìm kiếm bàn và đặt chỗ ưu tiên thời gian thực.
 - **Ba Cột Trụ Di Sản:** Giới thiệu nguồn nguyên liệu nhập khẩu đỉnh cao, Bếp trưởng tài hoa quốc tế và chuẩn mực phục vụ 5 sao.
 - **Thực Đơn Trứ Danh:** Trưng bày các mỹ vị thượng hạng (Bò Wagyu A5 Miyazaki, Gan ngỗng áp chảo, Tôm hùm Alaska) với nút chọn món/đặt trước tức thì.
-- **Dạ Tiệc & Setup Không Gian Độc Bản:** Giới thiệu 4 gói tiệc độc quyền (Kỷ niệm tình yêu, Sinh nhật sang trọng, Tiệc rượu doanh nhân, Phòng VIP gia đình) với hình ảnh gallery trực quan.
 - **Đánh Giá & Báo Giới:** Cảm nhận của thực khách thượng lưu, Sommelier và chứng nhận ẩm thực (Michelin Selected).
 - **Voucher Khuyến Mãi:** Banner mã ưu đãi đặt chỗ trực tuyến (VD: `FOODIESFIRST15` - Giảm 15% cho lần đầu).
 
@@ -96,8 +94,6 @@ Hệ thống được thiết kế theo tiêu chuẩn nhận diện thương hi�
 - Chọn ngày, giờ và số lượng khách; tự động kiểm tra bàn phù hợp sức chứa.
 - Kiểm tra trùng lịch đặt bàn trên cùng một bàn trong khung giờ vận hành.
 - **Chọn món ăn trước (Pre-order):** Thêm món vào giỏ đặt bàn, lưu giá snapshot tại thời điểm đặt để bảo toàn lịch sử giao dịch.
-- Nhập ghi chú cho từng món ăn và ghi chú setup sự kiện đặc biệt.
-- **Tính toán chi phí minh bạch:** Tổng tiền = Giá món ăn + Phí phụ thu phòng/bàn VIP (nếu chọn) + Phí gói setup (nếu có) - Khuyến mãi voucher.
 
 ### 3. Cổng Thông Tin & Lịch Sử Khách Hàng
 - Quản lý thông tin cá nhân: `/account`.
@@ -110,7 +106,6 @@ Hệ thống được thiết kế theo tiêu chuẩn nhận diện thương hi�
 Hệ thống sử dụng layout riêng biệt `app/Views/layouts/admin.php` với Sidebar 5 nhóm chuyên nghiệp:
 - **Nhóm 1: Tổng quan (`/admin/dashboard`):**
   - KPI doanh thu hôm nay, lượt đặt bàn, công suất bàn, số món đã hoàn tất ở bếp KDS.
-  - Biểu đồ phân tích doanh thu theo giờ (A La Carte vs Combo Tiệc).
   - Danh sách đơn đặt bàn sắp tới trong ngày.
   - Bảng xếp hạng Top 5 món ăn bán chạy nhất hôm nay.
 - **Nhóm 2: Vận hành & Đặt chỗ:**
@@ -124,12 +119,9 @@ Hệ thống sử dụng layout riêng biệt `app/Views/layouts/admin.php` vớ
     - **Thao tác 1-Click nhanh:** Chuyển bàn sang Trống, Đang phục vụ, Đang dọn dẹp, Tạm khóa; Đổi bàn sự cố.
     - **Cấu hình Bàn VIP:** Bật/tắt trạng thái VIP, cài đặt giá phụ thu phòng/bàn và nhập mô tả đặc quyền ưu đãi riêng.
     - **Quản lý toàn diện:** Thêm bàn mới, sửa bàn, xóa bàn; Thêm, sửa, xóa khu vực ẩm thực (kiểm tra an toàn nếu có bàn trực thuộc).
-  - **Yêu cầu Setup riêng (`/admin/setups`):**
-    - Theo dõi danh sách các bàn yêu cầu setup hoa tươi, nến thơm, bánh kem, rượu vang để đội ngũ Decor/Host chuẩn bị trước giờ tiệc.
 - **Nhóm 3: Thực đơn & Bếp:**
   - **Quản lý Món ăn (`/admin/menu`):** Danh sách món, chỉ số món còn/hết, công tắc toggle Còn món / Hết món KDS, toggle hiển thị thực đơn, form thêm/sửa món chuẩn Tailwind.
   - **Quản lý Danh mục (`/admin/menu/categories`):** Thêm, sửa, xóa danh mục; kiểm tra ràng buộc không cho xóa danh mục đang chứa món.
-  - **Combo & Khuyến mãi (`/admin/combos`):** Quản lý các gói combo tiệc độc bản và tạo mới/quản lý mã Voucher giảm giá.
 - **Nhóm 4: Bán hàng & Tài chính:**
   - **Quản lý Hóa đơn (`/admin/invoices`):** Xem danh sách hóa đơn bán hàng, lọc theo ngày/phương thức thanh toán, hoàn tiền hóa đơn.
   - **Doanh thu & Báo cáo (`/admin/reports`):** Biểu đồ Chart.js doanh thu 7 ngày gần nhất, tỷ lệ hoàn thành/hủy đơn, phân tích doanh thu theo khu vực sảnh tiệc và Top 10 món mang lại doanh số cao nhất.
@@ -149,7 +141,6 @@ Hệ thống sử dụng layout riêng biệt `app/Views/layouts/admin.php` vớ
 - Khi bếp bấm hoàn thành, hệ thống gửi thông báo cho nhân viên phục vụ mang ra bàn.
 
 ### 7. Hóa Đơn & Thanh Toán
-- Lưu trữ snapshot chi tiết món, giá, phụ thu bàn VIP, phí gói setup, giảm giá voucher, phí dịch vụ và thuế VAT.
 - Đầy đủ phương thức thanh toán: Tiền mặt, Thẻ tín dụng, Chuyển khoản QR (VietQR / VNPAY).
 - Khách hàng có thể tra cứu và xem hóa đơn điện tử hợp lệ bất cứ lúc nào.
 
@@ -177,7 +168,6 @@ DuAn1/
 │   │   ├── TableAdminController.php       # Quản lý bàn ăn, khu vực, đặc quyền VIP
 │   │   ├── DishAdminController.php        # Quản lý món ăn & kho KDS
 │   │   ├── CategoryAdminController.php    # Quản lý danh mục ẩm thực
-│   │   ├── PromotionAdminController.php   # Quản lý Combo setup tiệc & Vouchers
 │   │   ├── UserAdminController.php        # Quản lý tài khoản & phân quyền
 │   │   └── RestaurantAdminController.php  # Cấu hình thông tin & chính sách nhà hàng
 │   │
@@ -194,7 +184,6 @@ DuAn1/
 │   │   ├── Booking.php                    # Đặt bàn, giải phóng bàn muộn
 │   │   ├── Order.php                      # Đơn gọi món, chi tiết món & tính tiền
 │   │   ├── Invoice.php                    # Hóa đơn thanh toán
-│   │   ├── ComboSetup.php                 # Gói combo setup tiệc độc bản
 │   │   ├── Voucher.php                    # Mã ưu đãi giảm giá
 │   │   ├── RestaurantSetting.php          # Cài đặt tham số hệ thống
 │   │   ├── ActivityLog.php                # Nhật ký hoạt động quản trị
@@ -208,7 +197,6 @@ DuAn1/
 │   │   ├── home/                          # Giao diện trang chủ FOODIES
 │   │   ├── menu/                          # Thực đơn & chi tiết món
 │   │   ├── booking/                       # Form đặt bàn & quản lý đặt bàn
-│   │   ├── admin/                         # Các trang quản trị (Dashboard, Bàn, Thực đơn, Danh mục, Combo, Báo cáo...)
 │   │   ├── order/                         # Giao diện POS phục vụ bàn
 │   │   ├── kitchen/                       # Màn hình bếp KDS
 │   │   ├── invoice/                       # Hóa đơn thanh toán & Xuất PDF
@@ -222,9 +210,8 @@ DuAn1/
 │   └── app.php                            # Thiết lập môi trường ứng dụng
 │
 ├── database/
-│   ├── schema.sql                         # Cấu trúc hợp nhất 27 bảng cơ sở dữ liệu
+│   ├── schema.sql                         # Cấu trúc hợp nhất 26 bảng cơ sở dữ liệu
 │   ├── migrations/                        # Các tệp cập nhật cấu trúc DB bổ sung
-│   └── seeders/                           # Dữ liệu mẫu (món ăn, bàn ăn, tài khoản, combo)
 │
 ├── public/
 │   ├── index.php                          # Front Controller duy nhất tiếp nhận request
@@ -255,7 +242,6 @@ Hệ thống bao gồm các bảng chính:
 - **`roles` & `users`**: Quản lý tài khoản, mật khẩu băm, vai trò (admin, staff, kitchen, customer).
 - **`dining_areas`, `rooms` & `restaurant_tables`**: Khu vực ẩm thực, phòng ăn, bàn ăn, sức chứa, tọa độ sơ đồ, cờ `is_vip`, `is_active`, phụ thu `table_fee`, đặc quyền `vip_privileges`.
 - **`categories` & `dishes`**: Danh mục và món ăn, giá niêm yết, thời gian chế biến, trạng thái còn món KDS.
-- **`combo_setups` & `vouchers`**: Gói setup tiệc sinh nhật/kỷ niệm và mã giảm giá voucher.
 - **`bookings`, `booking_details` & `booking_tables`**: Lượt đặt bàn theo phòng/nhiều bàn, thời gian giữ bàn trễ (`late_hold_expires_at`, `actual_arrival_at`), số khách, pre-order món ăn, tiền đặt cọc và ước tính chi phí.
 - **`orders` & `order_items`**: Đơn gọi món tại bàn, chi tiết món ăn, trạng thái chế biến từng món và thời gian phục vụ.
 - **`invoices` & `payments`**: Hóa đơn thanh toán và phương thức giao dịch.
@@ -275,7 +261,6 @@ Hệ thống bao gồm các bảng chính:
 
 > [!IMPORTANT]
 > **Lưu ý về Database (`schema.sql` vs `migrations/`):**  
-> Tệp [`database/schema.sql`](./database/schema.sql) đã được hợp nhất đầy đủ 27 bảng và toàn bộ cột mới nhất (bao gồm `rooms`, `booking_tables`, `booking_table_histories`, `combo_setups`, `vouchers`, `restaurant_settings`, `room_id`, `is_active`, `actual_arrival_at`, `late_hold_expires_at`, `deposit_received_at`, `voucher_discount_type`, `pending_verification`...).  
 > - **Cài đặt mới / Reset sạch DB:** Chỉ cần import duy nhất [`database/schema.sql`](./database/schema.sql) rồi chạy seeder (không cần chạy các file trong `database/migrations/`). Lưu ý `schema.sql` có `DROP TABLE IF EXISTS`, sẽ xóa toàn bộ dữ liệu cũ nếu chạy trên DB đang dùng.
 > - **Cập nhật DB cũ sau khi `git pull`:** Xem mục **3. Quy trình cập nhật khi Pull code mới** bên dưới.
 
@@ -346,7 +331,7 @@ Khi thành viên trong nhóm kéo code mới về máy đã cài đặt từ tr�
      Chỉ chạy những tệp migration **chưa từng chạy** trên database của bạn (mỗi tệp chạy **1 lần duy nhất**, đúng thứ tự):
      ```bash
      mysql -u root -p restaurant_booking < database/migrations/20261119_admin_features.sql
-     mysql -u root -p restaurant_booking < database/migrations/20261124_combos_vouchers.sql
+     mysql -u root -p restaurant_booking < database/migrations/20261124_vouchers.sql
      php database/migrations/update_vip_and_fees.php
      mysql -u root -p restaurant_booking < database/migrations/20261127_default_table_deposit_rates.sql
      mysql -u root -p restaurant_booking < database/migrations/20261127_booking_deposit_received.sql
@@ -356,6 +341,7 @@ Khi thành viên trong nhóm kéo code mới về máy đã cài đặt từ tr�
      mysql -u root -p restaurant_booking < database/migrations/20261128_room_multi_table_booking.sql
      mysql -u root -p restaurant_booking < database/migrations/20261202_order_payment_pending_verification.sql
      mysql -u root -p restaurant_booking < database/migrations/20261128_room_multi_table_booking.sql
+     php database/migrations/20261203_cleanup_legacy_booking_fields.php
      ```
      *(Lưu ý: Không chạy lại tệp `.sql` đã từng import trước đó vì MySQL sẽ báo lỗi trùng cột/khóa ngoại).*
 4. **Kiểm tra lại hệ thống:**
@@ -379,5 +365,5 @@ php tests/ViewsSmokeTest.php
 
 **Kết quả kiểm thử:**
 - `RouterTest.php`: **Passed 100%** (Tất cả route cho Admin, Bàn ăn, Bếp KDS, POS, Đặt bàn đều đăng ký chuẩn xác).
-- `ViewsSmokeTest.php`: **Passed 100% (38/38 trang view)** (Đảm bảo không phát sinh lỗi PHP, không vỡ layout, tuân thủ escape dữ liệu chống XSS).
+- `ViewsSmokeTest.php`: **Passed 100% (39/39 trang view)** (Đảm bảo không phát sinh lỗi PHP, không vỡ layout, tuân thủ escape dữ liệu chống XSS).
 **Tự Động Cập Nhật File README.md Mỗi Khi Có Dữ Liệu Mới**

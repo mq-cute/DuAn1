@@ -25,11 +25,8 @@ if (!in_array('description', $cols)) {
 
 // 2. Thêm các cột cho bookings
 $bCols = $pdo->query('SHOW COLUMNS FROM bookings')->fetchAll(PDO::FETCH_COLUMN);
-if (!in_array('combo_id', $bCols)) {
-    $pdo->exec('ALTER TABLE bookings ADD COLUMN combo_id BIGINT NULL AFTER table_id');
-}
 if (!in_array('deposit_amount', $bCols)) {
-    $pdo->exec('ALTER TABLE bookings ADD COLUMN deposit_amount DECIMAL(12,2) DEFAULT 0.00 AFTER combo_id');
+    $pdo->exec('ALTER TABLE bookings ADD COLUMN deposit_amount DECIMAL(12,2) DEFAULT 0.00 AFTER table_id');
 }
 if (!in_array('estimated_total', $bCols)) {
     $pdo->exec('ALTER TABLE bookings ADD COLUMN estimated_total DECIMAL(12,2) DEFAULT 0.00 AFTER deposit_amount');
@@ -39,9 +36,6 @@ if (!in_array('estimated_total', $bCols)) {
 $oCols = $pdo->query('SHOW COLUMNS FROM orders')->fetchAll(PDO::FETCH_COLUMN);
 if (!in_array('table_fee', $oCols)) {
     $pdo->exec('ALTER TABLE orders ADD COLUMN table_fee DECIMAL(12,2) DEFAULT 0.00 AFTER total_amount');
-}
-if (!in_array('setup_fee', $oCols)) {
-    $pdo->exec('ALTER TABLE orders ADD COLUMN setup_fee DECIMAL(12,2) DEFAULT 0.00 AFTER table_fee');
 }
 if (!in_array('voucher_code', $oCols)) {
     $pdo->exec('ALTER TABLE orders ADD COLUMN voucher_code VARCHAR(50) NULL AFTER discount');

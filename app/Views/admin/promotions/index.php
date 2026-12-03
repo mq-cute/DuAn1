@@ -1,7 +1,6 @@
 <?php
 use App\Core\View;
 
-$combos = $combos ?? [];
 $vouchers = $vouchers ?? [];
 ?>
 
@@ -15,10 +14,10 @@ $vouchers = $vouchers ?? [];
                 </span>
             </div>
             <h1 class="text-2xl lg:text-3xl font-headline font-bold text-slate-900">
-                Combo Set Tiệc & Mã Khuyến Mãi (Vouchers)
+                Mã Khuyến Mãi (Vouchers)
             </h1>
             <p class="text-xs text-slate-500 mt-0.5">
-                Quản lý các gói setup tiệc độc bản (sinh nhật, kỷ niệm, đối tác) và các mã ưu đãi giảm giá kích cầu đặt bàn.
+                Quản lý các mã ưu đãi giảm giá khi đặt bàn và thanh toán.
             </p>
         </div>
 
@@ -41,47 +40,6 @@ $vouchers = $vouchers ?? [];
             <span><?= $error === 'code_exists' ? 'Mã voucher này đã tồn tại, vui lòng đặt mã khác!' : 'Dữ liệu không hợp lệ!' ?></span>
         </div>
     <?php endif; ?>
-
-    <!-- Combo Setup Tiệc Độc Bản -->
-    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-                <h3 class="font-headline font-bold text-lg text-slate-900">Danh Sách Gói Combo & Setup Tiệc Độc Bản</h3>
-                <p class="text-xs text-slate-500">Các gói setup hoa tươi, bóng bay, bánh kem và menu tiệc cho khách đặt trước.</p>
-            </div>
-            <span class="px-2.5 py-1 rounded-full bg-gold/10 text-gold-dark font-bold text-xs"><?= count($combos) ?> Gói Hiện Có</span>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <?php foreach ($combos as $cb): ?>
-                <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 flex flex-col justify-between space-y-3 hover:shadow-md transition">
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <span class="px-2 py-0.5 rounded bg-admin-navy text-gold text-[10px] font-bold uppercase tracking-wider">
-                                <?= View::escape($cb['target_occasion'] ?? 'Setup Tiệc') ?>
-                            </span>
-                            <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Hoạt động</span>
-                        </div>
-                        <h4 class="font-headline font-bold text-sm text-slate-900"><?= View::escape($cb['name']) ?></h4>
-                        <p class="text-xs text-slate-500 mt-1 line-clamp-2"><?= View::escape($cb['description'] ?? '') ?></p>
-                        
-                        <div class="mt-3 p-2.5 bg-white rounded-xl border border-slate-100 text-[11px] text-slate-600">
-                            <strong class="text-slate-800 block mb-0.5">Bao gồm:</strong>
-                            <p class="line-clamp-3 text-slate-500"><?= View::escape($cb['includes'] ?? 'Trang trí hoa, nến, bóng bay & quà tặng độc quyền.') ?></p>
-                        </div>
-                    </div>
-
-                    <div class="pt-3 border-t border-slate-200 flex items-center justify-between">
-                        <div>
-                            <span class="text-[10px] text-slate-400 block">Giá trọn gói</span>
-                            <strong class="font-bold text-sm text-gold-dark"><?= View::currency((string)(int)$cb['price']) ?></strong>
-                        </div>
-                        <span class="text-[10px] font-semibold text-slate-400">Tự động áp dụng</span>
-                    </div>
-                </div>
-            <?php endforeach; ?>
-        </div>
-    </div>
 
     <!-- Danh Sách Vouchers / Khuyến Mãi -->
     <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">

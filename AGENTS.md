@@ -340,7 +340,6 @@ Ví dụ:
 - Món chính.
 - Món tráng miệng.
 - Đồ uống.
-- Combo.
 - Món đặc biệt.
 
 Chức năng:

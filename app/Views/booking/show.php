@@ -57,7 +57,6 @@ $messages = [
                 ?>
                 <div><dt>Phòng &amp; bàn</dt><dd><?= View::escape($booking['room_name'] ?? $booking['area_name'] ?? 'Chưa xếp') ?> (<?= View::escape($roomTypeLabel) ?>) · <?= View::escape($tableSummary) ?></dd></div>
                 <div><dt>Phí phòng</dt><dd><?= View::currency((int) round($roomFeeValue)) ?></dd></div>
-                <?php if (!empty($booking['combo_name'])): ?><div><dt>Gói combo / setup</dt><dd><?= View::escape($booking['combo_name']) ?> (<?= View::currency((string) ($booking['combo_price'] ?? '0')) ?>)</dd></div><?php endif; ?>
                 <?php if ((float) ($booking['estimated_total'] ?? 0) > 0): ?><div><dt>Tổng dự kiến</dt><dd><strong><?= View::currency($booking['estimated_total']) ?></strong></dd></div><?php endif; ?>
                 <?php if ((float) ($booking['deposit_amount'] ?? 0) > 0): ?><div><dt>Tiền đặt cọc</dt><dd><?= View::currency($booking['deposit_amount']) ?></dd></div><?php endif; ?>
                 <div><dt>Người đặt</dt><dd><?= View::escape($booking['customer_name']) ?></dd></div>

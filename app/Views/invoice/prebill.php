@@ -158,9 +158,6 @@ $currency = static fn (mixed $amount): string => View::currency((string) (int) r
             <?php if ((float) ($prebill['tableFee'] ?? 0) > 0): ?>
                 <div class="flex justify-between"><span>Phí bàn:</span><span class="font-semibold text-on-surface"><?= $currency($prebill['tableFee']) ?></span></div>
             <?php endif; ?>
-            <?php if ((float) ($prebill['setupFee'] ?? 0) > 0): ?>
-                <div class="flex justify-between"><span>Phí setup:</span><span class="font-semibold text-on-surface"><?= $currency($prebill['setupFee']) ?></span></div>
-            <?php endif; ?>
             <?php if ((float) ($prebill['discount'] ?? 0) > 0): ?>
                 <div class="flex justify-between text-secondary">
                     <span>Voucher <?= View::escape($prebill['voucherCode'] ?? '') ?>:</span>

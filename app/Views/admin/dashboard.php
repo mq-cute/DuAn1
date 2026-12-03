@@ -185,7 +185,7 @@ $orderRatioData = $orderRatioData ?? ['completed' => 48];
                         <h3 class="font-headline font-bold text-base text-slate-900">
                             Đơn Đặt Bàn Sắp Tới Hôm Nay
                         </h3>
-                        <p class="text-xs text-slate-500">Ưu tiên phục vụ các bàn có yêu cầu setup đặc biệt hoặc đặt phòng VIP</p>
+                        <p class="text-xs text-slate-500">Theo dõi các lượt đặt bàn trong ngày</p>
                     </div>
                     <a href="/admin/bookings" class="text-xs font-bold text-gold hover:underline flex items-center gap-1">
                         <span>Xem toàn bộ lịch trình</span>
@@ -223,7 +223,6 @@ $orderRatioData = $orderRatioData ?? ['completed' => 48];
 
                                 <div class="text-right">
                                     <span class="font-bold text-slate-800 block"><?= substr((string)$bk['booking_time'], 0, 5) ?></span>
-                                    <span class="text-[10px] text-slate-400"><?= View::escape($bk['combo_name'] ?? 'Không setup') ?></span>
                                 </div>
 
                                 <div>

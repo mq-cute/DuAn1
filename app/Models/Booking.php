@@ -438,13 +438,13 @@ final class Booking extends BaseModel
             $insertBooking = $this->db->prepare(
                 'INSERT INTO bookings
                     (user_id, customer_name, customer_phone, customer_email,
-                     booking_date, booking_time, number_of_guests, area_id, room_id, table_id, combo_id,
+                     booking_date, booking_time, number_of_guests, area_id, room_id, table_id,
                      deposit_amount, deposit_status, voucher_code, voucher_discount_type,
                      voucher_discount_value, voucher_min_order_amount, voucher_max_discount_amount,
                      estimated_total, notes, status)
                  VALUES
                     (:user_id, :customer_name, :customer_phone, :customer_email,
-                     :booking_date, :booking_time, :number_of_guests, :area_id, :room_id, :table_id, :combo_id,
+                     :booking_date, :booking_time, :number_of_guests, :area_id, :room_id, :table_id,
                      :deposit_amount, :deposit_status, :voucher_code, :voucher_discount_type,
                      :voucher_discount_value, :voucher_min_order_amount, :voucher_max_discount_amount,
                      :estimated_total, :notes, :status)'
@@ -460,7 +460,6 @@ final class Booking extends BaseModel
                 'area_id' => $areaId,
                 'room_id' => $resolvedRoomId,
                 'table_id' => $tables[0]['id'],
-                'combo_id' => null,
                 'deposit_amount' => $depositAmount,
                 'deposit_status' => $depositAmount > 0 ? 'pending' : 'unpaid',
                 'voucher_code' => null,
@@ -599,13 +598,11 @@ final class Booking extends BaseModel
         $statement = $this->db->prepare(
             'SELECT b.*, t.code AS table_code, t.name AS table_name,
                     t.table_fee, t.is_vip, a.name AS area_name,
-                    r.name AS room_name, r.room_type AS room_type, r.booking_fee AS room_booking_fee,
-                    c.name AS combo_name, c.price AS combo_price
+                    r.name AS room_name, r.room_type AS room_type, r.booking_fee AS room_booking_fee
              FROM bookings b
              LEFT JOIN restaurant_tables t ON t.id = b.table_id
              LEFT JOIN dining_areas a ON a.id = b.area_id
              LEFT JOIN rooms r ON r.id = b.room_id
-             LEFT JOIN combo_setups c ON c.id = b.combo_id
              WHERE b.id = :id
              LIMIT 1'
         );
@@ -737,13 +734,11 @@ final class Booking extends BaseModel
         $statement = $this->db->prepare(
             'SELECT b.*, t.code AS table_code, t.name AS table_name,
                     a.name AS area_name,
-                    r.name AS room_name, r.room_type AS room_type, r.booking_fee AS room_booking_fee,
-                    c.name AS combo_name, c.price AS combo_price
+                    r.name AS room_name, r.room_type AS room_type, r.booking_fee AS room_booking_fee
              FROM bookings b
              LEFT JOIN restaurant_tables t ON t.id = b.table_id
              LEFT JOIN dining_areas a ON a.id = b.area_id
              LEFT JOIN rooms r ON r.id = b.room_id
-             LEFT JOIN combo_setups c ON c.id = b.combo_id
              WHERE b.id = :id AND b.user_id = :user_id
              LIMIT 1'
         );
@@ -1429,12 +1424,6 @@ final class Booking extends BaseModel
                 $tableFee = $fallbackTableFee;
             }
 
-            $setupFee = 0.0;
-            if (!empty($booking['combo_id'])) {
-                $comboPrice = $this->db->prepare('SELECT price FROM combo_setups WHERE id = :id');
-                $comboPrice->execute(['id' => $booking['combo_id']]);
-                $setupFee = (float) ($comboPrice->fetchColumn() ?: 0);
-            }
             $dStmt = $this->db->prepare(
                 'SELECT bd.*, d.name AS dish_name FROM booking_details bd
                  INNER JOIN dishes d ON d.id = bd.dish_id WHERE bd.booking_id = :bid
@@ -1447,7 +1436,7 @@ final class Booking extends BaseModel
             foreach ($items as $item) {
                 $foodTotal += (float) $item['unit_price'] * (int) $item['quantity'];
             }
-            $subtotal = $foodTotal + $tableFee + $setupFee;
+            $subtotal = $foodTotal + $tableFee;
             $discount = 0.0;
             $billableSubtotal = $subtotal;
             $pricing = (new RestaurantSetting($this->db))->getPricingRates();
@@ -1458,9 +1447,9 @@ final class Booking extends BaseModel
             $insertOrder = $this->db->prepare(
                 "INSERT INTO orders
                     (booking_id, table_id, created_by, customer_name, status, payment_status,
-                     total_amount, table_fee, setup_fee, discount, service_charge, tax, grand_total,
+                     total_amount, table_fee, discount, service_charge, tax, grand_total,
                      notes, created_at, updated_at)
-                 VALUES (:bid, :tid, :uid, :cname, 'confirmed', 'unpaid', :total, :tfee, :sfee,
+                 VALUES (:bid, :tid, :uid, :cname, 'confirmed', 'unpaid', :total, :tfee,
                          :discount, :service, :tax, :grand_total, :notes, NOW(), NOW())"
             );
             $insertOrder->execute([
@@ -1470,7 +1459,6 @@ final class Booking extends BaseModel
                 'cname' => $booking['customer_name'],
                 'total' => $foodTotal,
                 'tfee' => $tableFee,
-                'sfee' => $setupFee,
                 'discount' => $discount,
                 'service' => $serviceCharge,
                 'tax' => $tax,

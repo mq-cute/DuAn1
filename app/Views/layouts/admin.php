@@ -105,11 +105,6 @@
                         <span class="material-symbols-outlined text-[19px]">table_restaurant</span>
                         <span>Sơ đồ Bàn ăn</span>
                     </a>
-                    <a href="/admin/setups" 
-                       class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-colors <?= str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/admin/setups') ? 'bg-gold text-admin-navy font-bold shadow-sm' : 'hover:bg-admin-hover hover:text-white text-slate-300' ?>">
-                        <span class="material-symbols-outlined text-[19px]">celebration</span>
-                        <span>Yêu cầu Setup riêng</span>
-                    </a>
                 </nav>
             </div>
 
@@ -122,10 +117,10 @@
                         <span class="material-symbols-outlined text-[19px]">menu_book</span>
                         <span>Quản lý Món ăn</span>
                     </a>
-                    <a href="/admin/combos" 
-                       class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-colors <?= str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/admin/combos') ? 'bg-gold text-admin-navy font-bold shadow-sm' : 'hover:bg-admin-hover hover:text-white text-slate-300' ?>">
+                    <a href="/admin/vouchers"
+                       class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-colors <?= str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/admin/vouchers') ? 'bg-gold text-admin-navy font-bold shadow-sm' : 'hover:bg-admin-hover hover:text-white text-slate-300' ?>">
                         <span class="material-symbols-outlined text-[19px]">local_offer</span>
-                        <span>Combo & Khuyến mãi</span>
+                        <span>Khuyến mãi Voucher</span>
                     </a>
                 </nav>
             </div>

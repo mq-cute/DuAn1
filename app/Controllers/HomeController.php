@@ -9,7 +9,6 @@ use App\Core\Controller;
 use App\Core\Csrf;
 use App\Core\Database;
 use App\Models\Category;
-use App\Models\ComboSetup;
 use App\Models\Dish;
 use App\Models\Table;
 use App\Models\Voucher;
@@ -22,7 +21,6 @@ final class HomeController extends Controller
         $dishModel = new Dish($db);
         $categoryModel = new Category($db);
         $tableModel = new Table($db);
-        $comboModel = new ComboSetup($db);
         $voucherModel = new Voucher($db);
 
         $selectedCategorySlug = isset($_GET['category']) && is_string($_GET['category']) ? trim($_GET['category']) : null;
@@ -30,7 +28,6 @@ final class HomeController extends Controller
         $featuredDishes = $dishModel->allVisible($selectedCategorySlug);
         $categories = $categoryModel->allVisible();
         $areas = $tableModel->allAreas();
-        $combos = $comboModel->allActive();
         $vouchers = $voucherModel->allActive();
         $customerVouchers = $voucherModel->allForCustomer();
 
@@ -41,7 +38,6 @@ final class HomeController extends Controller
             'featuredDishes' => $featuredDishes,
             'categories' => $categories,
             'areas' => $areas,
-            'combos' => $combos,
             'vouchers' => $vouchers,
             'customerVouchers' => $customerVouchers,
             'selectedCategorySlug' => $selectedCategorySlug,

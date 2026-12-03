@@ -84,10 +84,9 @@ final class AdminDashboardController extends Controller
 
         // Đơn đặt bàn sắp tới trong ngày
         $upcomingStmt = $db->prepare(
-            "SELECT b.*, t.name as table_name, t.code as table_code, t.is_vip, c.name as combo_name 
+            "SELECT b.*, t.name as table_name, t.code as table_code, t.is_vip
              FROM bookings b 
              LEFT JOIN restaurant_tables t ON t.id = b.table_id 
-             LEFT JOIN combo_setups c ON c.id = b.combo_id 
              WHERE b.booking_date = :today 
              ORDER BY b.booking_time ASC 
              LIMIT 6"

@@ -23,7 +23,6 @@ DROP TABLE IF EXISTS `rooms`;
 DROP TABLE IF EXISTS `dining_areas`;
 DROP TABLE IF EXISTS `dishes`;
 DROP TABLE IF EXISTS `categories`;
-DROP TABLE IF EXISTS `combo_setups`;
 DROP TABLE IF EXISTS `vouchers`;
 DROP TABLE IF EXISTS `notifications`;
 DROP TABLE IF EXISTS `restaurant_operating_hours`;
@@ -136,26 +135,7 @@ CREATE TABLE `restaurant_tables` (
   CONSTRAINT `fk_tables_room` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 7. Combo Setups (Gói sự kiện, tiệc setup độc bản)
-CREATE TABLE `combo_setups` (
-  `id` bigint PRIMARY KEY AUTO_INCREMENT,
-  `name` varchar(200) NOT NULL,
-  `slug` varchar(200) UNIQUE NOT NULL,
-  `subtitle` varchar(255) NULL,
-  `category` varchar(50) DEFAULT 'combo',
-  `price` decimal(12,2) NOT NULL,
-  `original_price` decimal(12,2) NULL,
-  `description` text NULL,
-  `includes` text NULL,
-  `suitable_for` varchar(100) NULL,
-  `image` varchar(255) NULL,
-  `is_featured` tinyint(1) DEFAULT 1,
-  `is_active` tinyint(1) DEFAULT 1,
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- 8. Vouchers (Mã ưu đãi giảm giá)
+-- 7. Vouchers (Mã ưu đãi giảm giá)
 CREATE TABLE `vouchers` (
   `id` bigint PRIMARY KEY AUTO_INCREMENT,
   `code` varchar(50) UNIQUE NOT NULL,
@@ -174,7 +154,7 @@ CREATE TABLE `vouchers` (
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 9. Bookings (with Combo, Deposit & Estimates)
+-- 8. Bookings (Deposit & Estimates)
 CREATE TABLE `bookings` (
   `id` bigint PRIMARY KEY AUTO_INCREMENT,
   `user_id` bigint COMMENT 'khach hang (nullable neu khach vang lai)',
@@ -187,7 +167,6 @@ CREATE TABLE `bookings` (
   `area_id` bigint,
   `room_id` bigint NULL,
   `table_id` bigint,
-  `combo_id` bigint NULL,
   `deposit_amount` decimal(12,2) NOT NULL DEFAULT 0.00,
   `deposit_status` ENUM('unpaid', 'pending', 'paid', 'failed') NOT NULL DEFAULT 'unpaid',
   `payment_method` varchar(30) NULL,
@@ -213,7 +192,6 @@ CREATE TABLE `bookings` (
   FOREIGN KEY (`area_id`) REFERENCES `dining_areas` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_bookings_room` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`) ON DELETE SET NULL,
   FOREIGN KEY (`table_id`) REFERENCES `restaurant_tables` (`id`) ON DELETE SET NULL,
-  FOREIGN KEY (`combo_id`) REFERENCES `combo_setups` (`id`) ON DELETE SET NULL,
   FOREIGN KEY (`deposit_received_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -291,7 +269,6 @@ CREATE TABLE `orders` (
   `payment_status` ENUM ('unpaid', 'pending_verification', 'paid', 'refunded') NOT NULL DEFAULT 'unpaid',
   `total_amount` decimal(12,2) NOT NULL DEFAULT 0,
   `table_fee` decimal(12,2) NOT NULL DEFAULT 0.00,
-  `setup_fee` decimal(12,2) NOT NULL DEFAULT 0.00,
   `discount` decimal(12,2) NOT NULL DEFAULT 0,
   `voucher_code` varchar(50) NULL,
   `voucher_id` bigint NULL,
