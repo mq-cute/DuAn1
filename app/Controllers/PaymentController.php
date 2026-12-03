@@ -8,6 +8,7 @@ use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Csrf;
 use App\Core\Database;
+use App\Models\Booking;
 use App\Models\Invoice;
 use App\Models\Notification;
 use App\Models\Order;
@@ -118,6 +119,10 @@ final class PaymentController extends Controller
         $amount = 0.0;
         $transactionNo = '';
         $verifyResult = $gatewayService->verifyVnPayCallback($params);
+        if (($verifyResult['type'] ?? 'order') === 'booking') {
+            $this->handleBookingVnPayReturn($verifyResult, $params, $currentUser);
+            return;
+        }
         $orderId = $verifyResult['order_id'];
         $amount = $verifyResult['amount'];
         $transactionNo = $verifyResult['transaction_no'];
@@ -373,6 +378,11 @@ final class PaymentController extends Controller
             exit;
         }
 
+        if (($verify['type'] ?? 'order') === 'booking') {
+            $this->handleBookingVnPayIpn($verify);
+            return;
+        }
+
         $orderId = $verify['order_id'];
         $db = Database::connection();
         $orderModel = new Order($db);
@@ -405,6 +415,175 @@ final class PaymentController extends Controller
             echo json_encode(['RspCode' => '00', 'Message' => 'Payment Cancelled or Failed']);
         }
         exit;
+    }
+
+    private function handleBookingVnPayReturn(array $verifyResult, array $params, ?array $currentUser): void
+    {
+        $bookingId = (int)($verifyResult['booking_id'] ?? 0);
+        $amount = (float)($verifyResult['amount'] ?? 0);
+        $transactionNo = (string)($verifyResult['transaction_no'] ?? '');
+        $responseCode = (string)($params['vnp_ResponseCode'] ?? '');
+        $transactionStatus = (string)($params['vnp_TransactionStatus'] ?? '');
+
+        $db = Database::connection();
+        $bookingModel = new Booking($db);
+        $booking = $bookingId > 0 ? $bookingModel->findForStaff($bookingId) : null;
+        $expectedDeposit = (float)($booking['deposit_amount'] ?? 0);
+        $paymentConfig = require dirname(__DIR__, 2) . '/config/payment.php';
+        $merchantMatches = $verifyResult['merchant_code'] !== ''
+            && hash_equals((string)$paymentConfig['vnpay']['tmn_code'], $verifyResult['merchant_code']);
+        $amountMatches = $booking !== null && $expectedDeposit > 0 && abs($amount - $expectedDeposit) < 0.005;
+        $isSuccess = $verifyResult['is_valid']
+            && $responseCode === '00'
+            && $transactionStatus === '00'
+            && $booking !== null
+            && $merchantMatches
+            && $amountMatches;
+
+        $this->logVnpayDiagnostic(sprintf(
+            'booking_return booking=%d response=%s transaction_status=%s signature=%s merchant=%s exists=%s amount_matches=%s',
+            $bookingId,
+            $responseCode !== '' ? $responseCode : 'missing',
+            $transactionStatus !== '' ? $transactionStatus : 'missing',
+            $verifyResult['is_valid'] ? 'valid' : 'invalid',
+            $merchantMatches ? 'match' : 'mismatch',
+            $booking !== null ? 'yes' : 'no',
+            $amountMatches ? 'yes' : 'no'
+        ));
+
+        if ($isSuccess) {
+            try {
+                if (empty($booking['deposit_received_at'])) {
+                    $justPaid = $bookingModel->confirmVnPayDeposit($bookingId, $transactionNo);
+                    if ($justPaid) {
+                        $this->notifyBookingDepositPaid($booking, $expectedDeposit, $transactionNo);
+                    }
+                }
+            } catch (Throwable $e) {
+                $this->logVnpayDiagnostic('booking deposit persistence failed: ' . get_class($e) . ' ' . $e->getMessage());
+                $fresh = $bookingModel->findForStaff($bookingId);
+                $isSuccess = $fresh !== null && !empty($fresh['deposit_received_at']);
+            }
+
+            if ($isSuccess && $currentUser !== null && (int)$currentUser['id'] === (int)$booking['user_id']) {
+                $this->redirect('/account/bookings/' . $bookingId . '?message=vnpay-deposit-success');
+            }
+        } else {
+            if (
+                $verifyResult['is_valid']
+                && $booking !== null
+                && empty($booking['deposit_received_at'])
+                && ($booking['status'] ?? '') === 'pending'
+            ) {
+                try {
+                    $bookingModel->markVnPayDepositFailed($bookingId);
+                    $bookingModel->transitionStatus(
+                        $bookingId,
+                        'cancelled',
+                        (int)$booking['user_id'],
+                        (int)$booking['user_id'],
+                        'Thanh toán đặt cọc VNPAY thất bại / đã hủy (Mã: ' . ($responseCode !== '' ? $responseCode : '99') . '). Giải phóng giữ chỗ bàn.'
+                    );
+                } catch (Throwable $e) {
+                    $this->logVnpayDiagnostic('booking cancel on failed vnpay failed: ' . $e->getMessage());
+                }
+            }
+
+            if ($currentUser !== null && $booking !== null && (int)$currentUser['id'] === (int)$booking['user_id']) {
+                $this->redirect('/account/bookings/' . $bookingId . '?message=vnpay-deposit-failed');
+            }
+        }
+
+        $this->render('payment/result', [
+            'pageTitle' => 'Kết Quả Đặt Cọc — Cổng Thanh Toán VNPAY',
+            'currentUser' => $currentUser,
+            'isSuccess' => $isSuccess,
+            'orderId' => $bookingId,
+            'invoiceId' => 0,
+            'amount' => $amount,
+            'transactionNo' => $transactionNo,
+            'gateway' => 'VNPAY (Đặt cọc đặt bàn #' . $bookingId . ')',
+            'responseCode' => $responseCode !== '' ? $responseCode : '99',
+        ], 200, 'layouts/guest');
+    }
+
+    private function handleBookingVnPayIpn(array $verify): void
+    {
+        $bookingId = (int)($verify['booking_id'] ?? 0);
+        $db = Database::connection();
+        $bookingModel = new Booking($db);
+        $booking = $bookingId > 0 ? $bookingModel->findForStaff($bookingId) : null;
+
+        if ($booking === null) {
+            echo json_encode(['RspCode' => '01', 'Message' => 'Booking not found']);
+            exit;
+        }
+        if (!empty($booking['deposit_received_at'])) {
+            echo json_encode(['RspCode' => '02', 'Message' => 'Deposit already confirmed']);
+            exit;
+        }
+
+        $paymentConfig = require dirname(__DIR__, 2) . '/config/payment.php';
+        $matchesBooking = (float)$booking['deposit_amount'] > 0
+            && abs($verify['amount'] - (float)$booking['deposit_amount']) < 0.005
+            && $verify['merchant_code'] === (string)$paymentConfig['vnpay']['tmn_code'];
+        if (!$matchesBooking) {
+            echo json_encode(['RspCode' => '04', 'Message' => 'Invalid Amount']);
+            exit;
+        }
+
+        if ($verify['is_success']) {
+            $justPaid = $bookingModel->confirmVnPayDeposit($bookingId, (string)$verify['transaction_no']);
+            if ($justPaid) {
+                $this->notifyBookingDepositPaid($booking, (float)$booking['deposit_amount'], (string)$verify['transaction_no']);
+            }
+            echo json_encode(['RspCode' => '00', 'Message' => 'Confirm Success']);
+        } else {
+            $bookingModel->markVnPayDepositFailed($bookingId);
+            if (($booking['status'] ?? '') === 'pending') {
+                try {
+                    $bookingModel->transitionStatus(
+                        $bookingId,
+                        'cancelled',
+                        (int)$booking['user_id'],
+                        (int)$booking['user_id'],
+                        'Thanh toán đặt cọc VNPAY thất bại / đã hủy qua IPN.'
+                    );
+                } catch (Throwable) {
+                }
+            }
+            echo json_encode(['RspCode' => '00', 'Message' => 'Payment Cancelled or Failed']);
+        }
+        exit;
+    }
+
+    private function notifyBookingDepositPaid(array $booking, float $amount, string $transactionNo): void
+    {
+        $bookingId = (int)$booking['id'];
+        $data = [
+            'booking_id' => $bookingId,
+            'amount' => $amount,
+            'transaction_no' => $transactionNo,
+            'deposit_status' => 'paid',
+            'payment_method' => 'VNPAY_SANDBOX',
+        ];
+        $notifications = new Notification(Database::connection());
+        if (!empty($booking['user_id'])) {
+            $notifications->create(
+                (int)$booking['user_id'],
+                'booking_deposit_paid',
+                'Đặt cọc VNPay thành công #' . $bookingId,
+                'Đặt bàn #' . $bookingId . ' đã thanh toán cọc ' . number_format($amount, 0, ',', '.') . ' ₫ qua VNPay Sandbox.',
+                $data
+            );
+        }
+        $notifications->create(
+            null,
+            'booking_deposit_paid',
+            'Khách đã cọc VNPay #' . $bookingId,
+            'Đơn đặt bàn #' . $bookingId . ' đã thanh toán cọc ' . number_format($amount, 0, ',', '.') . ' ₫ và sẵn sàng chuyển lên POS.',
+            $data
+        );
     }
 
     private function findAuthorizedOrder(Order $orders, int $orderId, array $user): ?array

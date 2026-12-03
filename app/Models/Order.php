@@ -105,13 +105,15 @@ final class Order extends BaseModel
              FROM orders o
              INNER JOIN restaurant_tables t ON t.id = o.table_id
              INNER JOIN dining_areas a ON a.id = t.area_id
-             WHERE o.table_id = :table_id
+             WHERE (o.table_id = :table_id OR EXISTS (
+                    SELECT 1 FROM booking_tables bt WHERE bt.booking_id = o.booking_id AND bt.table_id = :linked_table_id
+               ))
                AND o.status NOT IN ('completed', 'cancelled')
                AND o.payment_status IN ('unpaid', 'pending_verification')
              ORDER BY o.id DESC
              LIMIT 1"
         );
-        $stmt->execute(['table_id' => $tableId]);
+        $stmt->execute(['table_id' => $tableId, 'linked_table_id' => $tableId]);
         $order = $stmt->fetch(PDO::FETCH_ASSOC);
 
         return $order === false ? null : $order;

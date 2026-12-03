@@ -272,6 +272,7 @@
     (function() {
         let lastNotifId = 0;
         let isFirstPoll = true;
+        const notificationCsrfToken = '<?= \App\Core\View::escape(\App\Core\Csrf::token()) ?>';
 
         // Toggle Dropdown
         window.toggleNotifDropdown = function() {
@@ -324,6 +325,7 @@
             if (notif.type === 'booking_new') icon = 'calendar_add_on';
             else if (notif.type === 'booking_confirmed') icon = 'verified';
             else if (notif.type === 'booking_cancelled') icon = 'event_busy';
+            else if (notif.type === 'booking_deposit_paid') icon = 'paid';
             else if (notif.type === 'payment_success') icon = 'paid';
             else if (notif.type === 'table_opened') icon = 'table_restaurant';
 
@@ -377,9 +379,19 @@
                 if (it.type === 'booking_new') icon = 'calendar_add_on';
                 else if (it.type === 'booking_confirmed') icon = 'verified';
                 else if (it.type === 'booking_cancelled') icon = 'event_busy';
+                else if (it.type === 'booking_deposit_paid') icon = 'paid';
                 else if (it.type === 'payment_success') icon = 'paid';
 
                 const unreadCls = !it.is_read ? 'bg-amber-50/40 font-semibold' : 'opacity-80';
+                const bookingId = Number(it.data && it.data.booking_id ? it.data.booking_id : 0);
+                const depositAction = it.type === 'booking_deposit_paid' && bookingId > 0 ? `
+                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-800"><span class="material-symbols-outlined text-[13px]">verified</span>Đã cọc qua VNPay</span>
+                        <form action="/admin/bookings/${bookingId}/confirm-pos" method="post" class="m-0">
+                            <input type="hidden" name="_csrf_token" value="${escapeHtml(notificationCsrfToken)}">
+                            <button type="submit" class="rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-emerald-800">Chuyển lên POS</button>
+                        </form>
+                    </div>` : '';
 
                 html += `
                     <div class="p-3.5 hover:bg-slate-50 transition flex items-start gap-3 ${unreadCls}">
@@ -390,6 +402,7 @@
                             <strong class="text-slate-900 block leading-tight text-xs">${escapeHtml(it.title)}</strong>
                             <p class="text-slate-500 text-[11px] leading-snug">${escapeHtml(it.message)}</p>
                             <span class="text-[10px] text-slate-400 block">${it.time_ago}</span>
+                            ${depositAction}
                         </div>
                     </div>
                 `;

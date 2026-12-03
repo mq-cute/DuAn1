@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 ALTER TABLE `dining_areas`
   ADD COLUMN `is_active` tinyint(1) NOT NULL DEFAULT 1 AFTER `sort_order`;
 
@@ -20,7 +22,7 @@ INSERT IGNORE INTO `rooms` (`room_type_id`, `code`, `name`, `description`, `is_a
 SELECT
   a.id,
   CONCAT('ROOM-AUTO-', a.id),
-  CONCAT('Phòng ', a.name),
+  CASE WHEN a.name LIKE 'Phòng %' THEN a.name ELSE CONCAT('Phòng ', a.name) END,
   'Phòng tự động tạo khi nâng cấp dữ liệu bàn cũ.',
   1,
   a.sort_order

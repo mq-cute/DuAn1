@@ -329,11 +329,15 @@ final class OrderController extends Controller
         if ($order === null) {
             $this->redirect('/staff/orders?message=not_found');
         }
+        $tableChangeHistories = !empty($order['booking_id'])
+            ? (new \App\Models\Booking($db))->tableChangeHistoriesForBookings([(int)$order['booking_id']])
+            : [];
 
         $this->render('order/show', [
             'pageTitle' => 'Chi tiết Đơn gọi món #' . $orderId . ' — FOODIES',
             'currentUser' => $currentUser,
             'order' => $order,
+            'tableChangeHistories' => $tableChangeHistories,
             'csrfToken' => Csrf::token(),
             'message' => is_string($_GET['message'] ?? null) ? $_GET['message'] : '',
         ], 200, 'layouts/staff');

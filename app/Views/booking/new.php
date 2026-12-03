@@ -71,7 +71,7 @@ foreach ($items as $item) {
         </form>
         <?php if ($input['booking_time'] !== ''): ?>
             <div class="booking-filter-summary" role="status">
-                <span>Đang xem bàn cho <strong><?= (int) $input['number_of_guests'] ?> khách</strong></span>
+                <span>Đang xem bàn cho <strong id="booking-guest-summary"><?= (int) $input['number_of_guests'] ?> khách</strong></span>
                 <span>·</span>
                 <span>Giờ đến: <strong><?= View::escape($input['booking_time']) ?></strong></span>
                 <span>·</span>
@@ -86,7 +86,7 @@ foreach ($items as $item) {
             <input type="hidden" name="_csrf_token" value="<?= View::escape($csrfToken) ?>">
             <input type="hidden" name="booking_date" value="<?= View::escape($input['booking_date']) ?>">
             <input type="hidden" name="booking_time" value="<?= View::escape($input['booking_time']) ?>">
-            <input type="hidden" name="number_of_guests" value="<?= (int) $input['number_of_guests'] ?>">
+            <input type="hidden" name="number_of_guests" id="booking-guest-count" value="<?= (int) $input['number_of_guests'] ?>">
             <section class="booking-step">
                 <div class="step-heading"><span>02</span><div><h2>Chọn loại bàn &amp; bàn cụ thể</h2><p>Bước 1: Chọn khu vực / loại bàn phù hợp. Bước 2: Chọn bàn còn trống (hoặc ghép nhiều bàn cùng phòng).</p></div></div>
                 <input type="hidden" name="room_id" id="selected-room-id" value="<?= $preselectedRoomId ?>">
@@ -103,12 +103,18 @@ foreach ($items as $item) {
                             $isSufficient = !empty($room['is_sufficient']);
                             $minCap = (int) ($room['min_capacity'] ?? 0);
                             $maxCap = (int) ($room['max_capacity'] ?? 0);
+                            $roomType = (string) ($room['room_type'] ?? 'standard');
+                            $roomTypeLabel = (string) ($room['room_type_label'] ?? ($roomType === 'vip' ? 'Phòng VIP' : 'Phòng Thường'));
+                            $roomFee = (float) ($room['booking_fee'] ?? ($roomType === 'vip' ? 250000 : 100000));
                             $capText = $minCap > 0
                                 ? ($minCap === $maxCap ? $minCap . ' chỗ/bàn' : $minCap . '–' . $maxCap . ' chỗ/bàn')
                                 : 'Chưa có bàn';
                             ?>
-                            <article class="room-type-card<?= !$isSufficient ? ' is-full' : '' ?><?= $preselectedRoomId === $roomId ? ' is-selected' : '' ?>" data-room-card="<?= $roomId ?>">
-                                <span class="room-area-tag"><?= View::escape($room['area_name']) ?></span>
+                            <article class="room-type-card<?= !$isSufficient ? ' is-full' : '' ?><?= $preselectedRoomId === $roomId ? ' is-selected' : '' ?>" data-room-card="<?= $roomId ?>" data-available-capacity="<?= $availCapacity ?>">
+                                <div class="room-type-top">
+                                    <span class="room-area-tag"><?= View::escape($room['area_name']) ?></span>
+                                    <span class="room-type-badge <?= $roomType === 'vip' ? 'is-vip' : 'is-standard' ?>"><?= View::escape($roomTypeLabel) ?></span>
+                                </div>
                                 <h3><?= View::escape($room['room_name']) ?></h3>
                                 <p class="room-type-desc"><?= View::escape($room['room_description'] !== '' ? $room['room_description'] : 'Không gian ẩm thực sang trọng, riêng tư theo tiêu chuẩn FOODIES.') ?></p>
                                 <div class="room-type-meta">
@@ -116,16 +122,15 @@ foreach ($items as $item) {
                                     <span>·</span>
                                     <span>Tổng chỗ trống: <strong><?= $availCapacity ?> chỗ</strong></span>
                                 </div>
-                                <div>
+                                <div class="room-fee-row">
                                     <span class="room-availability-pill<?= !$isSufficient ? ' is-empty' : '' ?>">
                                         <?= $availCount ?> / <?= $totalTables ?> bàn còn trống
                                     </span>
+                                    <span class="room-fee-tag">Phí phòng: <strong><?= View::currency((int) round($roomFee)) ?></strong></span>
                                 </div>
-                                <?php if (!$isSufficient): ?>
-                                    <p class="room-capacity-warning">
-                                        Phòng hiện chỉ còn trống tối đa <?= $availCapacity ?> chỗ, không đủ cho <?= (int) $input['number_of_guests'] ?> khách.
-                                    </p>
-                                <?php endif; ?>
+                                <p class="room-capacity-warning" data-capacity-warning<?= $isSufficient ? ' hidden' : '' ?>>
+                                    Phòng hiện chỉ còn trống tối đa <?= $availCapacity ?> chỗ, không đủ sức chứa cho nhóm hiện tại.
+                                </p>
                                 <button type="button"
                                         class="btn-room-select<?= !$isSufficient ? ' is-secondary' : '' ?>"
                                         data-select-room="<?= $roomId ?>"
@@ -148,27 +153,36 @@ foreach ($items as $item) {
                             <h3 id="active-room-label">Danh sách bàn</h3>
                         </div>
                     </div>
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                        <p id="party-table-rule" class="font-semibold">Nhóm từ 1–2 khách chỉ được chọn 1 bàn.</p>
+                        <button type="button" id="select-all-tables" class="hidden rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-bold hover:bg-amber-100">Chọn tất cả bàn trống trong phòng</button>
+                    </div>
 
                     <?php foreach ($rooms as $room): ?>
-                        <?php $roomId = (int) $room['room_id']; ?>
+                        <?php
+                        $roomId = (int) $room['room_id'];
+                        $roomType = (string) ($room['room_type'] ?? 'standard');
+                        $roomTypeLabel = (string) ($room['room_type_label'] ?? ($roomType === 'vip' ? 'Phòng VIP' : 'Phòng Thường'));
+                        $roomFee = (float) ($room['booking_fee'] ?? ($roomType === 'vip' ? 250000 : 100000));
+                        ?>
                         <div class="available-table-grid"
                              data-room-panel="<?= $roomId ?>"
                              data-room-name="<?= View::escape($room['room_name']) ?>"
                              data-area-name="<?= View::escape($room['area_name']) ?>"
+                             data-room-type-label="<?= View::escape($roomTypeLabel) ?>"
+                             data-room-fee="<?= (int) round($roomFee) ?>"
                              <?= $preselectedRoomId === $roomId ? '' : 'hidden' ?>>
                             <?php foreach ($room['tables'] as $table): ?>
                                 <?php
                                 $tableId = (int) $table['id'];
                                 $isAvailable = !empty($table['is_available']);
                                 $reason = (string) ($table['unavailable_reason'] ?? '');
-                                $tableFee = (float) ($table['table_fee_resolved'] ?? 0);
                                 $isChecked = $isAvailable && in_array($tableId, $input['table_ids'], true);
                                 ?>
                                 <label class="available-table table-option<?= $isAvailable ? '' : ' is-unavailable' ?>"
                                        data-room-id="<?= $roomId ?>"
                                        data-capacity="<?= (int) $table['capacity'] ?>"
-                                       data-fee="<?= $tableFee ?>"
-                                       data-table-label="<?= View::escape($table['code'] . ' (' . (int) $table['capacity'] . ' chỗ)') ?>">
+                                       data-table-label="<?= View::escape($table['name'] . ' (' . (int) $table['capacity'] . ' chỗ)') ?>">
                                     <input type="checkbox"
                                            name="table_ids[]"
                                            value="<?= $tableId ?>"
@@ -186,7 +200,6 @@ foreach ($items as $item) {
                                         <?php if (!$isAvailable && $reason !== ''): ?>
                                             <span class="table-unavailable-reason"><?= View::escape($reason) ?></span>
                                         <?php endif; ?>
-                                        <span class="capacity-label"><?= View::currency((int) round($tableFee)) ?></span>
                                     </span>
                                 </label>
                             <?php endforeach; ?>
@@ -195,11 +208,11 @@ foreach ($items as $item) {
 
                     <div class="alert multi-table-summary-box" id="multi-table-summary" role="status">
                         <div>
-                            Bàn đang chọn: <strong id="selected-table-list">Chưa chọn bàn nào</strong>
+                            Đã chọn <strong id="selected-table-count">0 bàn</strong>: <strong id="selected-table-list">Chưa chọn bàn nào</strong>
                         </div>
                         <div>
-                            Đã chọn: <strong id="selected-capacity-ratio">0 / <?= (int) $input['number_of_guests'] ?> chỗ</strong>
-                            · Tổng tiền bàn: <strong id="selected-table-fee">0 đ</strong>
+                            Sức chứa: <strong id="selected-capacity-ratio">0 / <?= (int) $input['number_of_guests'] ?> khách</strong>
+                            · Phí phòng (<span id="selected-room-type-label">—</span>): <strong id="selected-room-fee">0 ₫</strong>
                         </div>
                         <div class="multi-table-summary-hint" id="capacity-hint">
                             Vui lòng chọn thêm bàn (còn thiếu <?= (int) $input['number_of_guests'] ?> chỗ)
@@ -225,9 +238,9 @@ foreach ($items as $item) {
                 <?php if ($combos !== []): ?>
                     <label for="combo-id">Gói Combo / Setup tiệc (tùy chọn)</label>
                     <select id="combo-id" name="combo_id">
-                        <option value="0">-- Không chọn gói combo / setup --</option>
+                        <option value="0" data-price="0">-- Không chọn gói combo / setup --</option>
                         <?php foreach ($combos as $comboOption): ?>
-                            <option value="<?= (int) $comboOption['id'] ?>" <?= $selectedComboId === (int) $comboOption['id'] ? 'selected' : '' ?>>
+                            <option value="<?= (int) $comboOption['id'] ?>" data-price="<?= (int) round((float) $comboOption['price']) ?>" <?= $selectedComboId === (int) $comboOption['id'] ? 'selected' : '' ?>>
                                 <?= View::escape($comboOption['name']) ?> (<?= View::currency((string) $comboOption['price']) ?>)
                             </option>
                         <?php endforeach; ?>
@@ -261,11 +274,36 @@ foreach ($items as $item) {
                 <?php endif; ?>
             </section>
 
+            <section class="booking-step booking-cost-summary">
+                <div class="step-heading"><span>05</span><div><h2>Tóm tắt chi phí đặt bàn</h2><p>Phí phòng tính 1 lần theo loại phòng (không nhân theo số bàn ghép).</p></div></div>
+                <dl class="booking-cost-list">
+                    <div>
+                        <dt>Phí phòng (<span id="summary-room-type">Chưa chọn phòng</span>)</dt>
+                        <dd id="summary-room-fee">0 ₫</dd>
+                    </div>
+                    <div>
+                        <dt>Gói Combo / Setup</dt>
+                        <dd id="summary-combo-fee">0 ₫</dd>
+                    </div>
+                    <div>
+                        <dt>Món đặt trước</dt>
+                        <dd id="summary-food-fee"><?= View::currency((int) round($preorderSubtotal)) ?></dd>
+                    </div>
+                    <div class="is-total">
+                        <dt>Tổng dự kiến</dt>
+                        <dd id="summary-estimated-total"><?= View::currency((int) round($preorderSubtotal)) ?></dd>
+                    </div>
+                    <div>
+                        <dt>Tiền đặt cọc (25% tổng dự kiến)</dt>
+                        <dd id="summary-deposit-amount"><?= View::currency((int) round($preorderSubtotal * 0.25)) ?></dd>
+                    </div>
+                </dl>
+            </section>
+
             <div class="booking-submit">
-                <p>Trạng thái ban đầu: <strong>Chờ xác nhận</strong>. Yêu cầu không tự động được xác nhận.</p>
+                <p>Đặt bàn được xác nhận tự động sau khi thanh toán cọc thành công qua <strong>VNPay Sandbox</strong>.</p>
                 <div class="booking-actions">
-                    <button class="button button-outline" type="submit" <?= $canSubmit ? '' : 'disabled' ?>>Đặt bàn không cọc</button>
-                    <button class="button" type="submit" name="pay_deposit" value="1" <?= $canSubmit ? '' : 'disabled' ?>>Đặt cọc</button>
+                    <button class="button" type="submit" name="pay_deposit" value="vnpay" <?= $canSubmit ? '' : 'disabled' ?>>Đặt cọc qua VNPay Sandbox</button>
                 </div>
             </div>
         </form>
@@ -274,7 +312,10 @@ foreach ($items as $item) {
 
 <script>
 (() => {
-    const guestCount = <?= (int) $input['number_of_guests'] ?>;
+    let guestCount = <?= (int) $input['number_of_guests'] ?>;
+    const guestCountInput = document.getElementById('guest-count');
+    const bookingGuestCount = document.getElementById('booking-guest-count');
+    const foodSubtotal = <?= (int) round($preorderSubtotal) ?>;
     const roomStep = document.getElementById('booking-room-step');
     const tableStep = document.getElementById('booking-table-step');
     const roomInput = document.getElementById('selected-room-id');
@@ -284,24 +325,38 @@ foreach ($items as $item) {
     const roomPanels = document.querySelectorAll('[data-room-panel]');
     const roomButtons = document.querySelectorAll('[data-select-room]');
     const tableChoices = document.querySelectorAll('.table-choice');
-    const submitButton = document.querySelector('.booking-submit button[type="submit"]');
+    const selectAllTablesButton = document.getElementById('select-all-tables');
+    const partyTableRule = document.getElementById('party-table-rule');
+    const comboSelect = document.getElementById('combo-id');
     const submitButtons = document.querySelectorAll('.booking-submit button[type="submit"]');
+    let activeRoomFee = 0;
+    let activeRoomTypeLabel = '—';
 
     if (!roomStep || !tableStep || !roomInput) {
         return;
     }
 
+    const formatVnd = (amount) => new Intl.NumberFormat('vi-VN').format(amount) + ' ₫';
+
     function openRoom(roomId) {
-        roomInput.value = String(roomId);
+        const nextRoomId = String(roomId);
+        if (roomInput.value !== nextRoomId) {
+            tableChoices.forEach((choice) => {
+                choice.checked = false;
+            });
+        }
+        roomInput.value = nextRoomId;
         roomStep.hidden = true;
         tableStep.hidden = false;
 
         roomPanels.forEach((panel) => {
-            const isMatch = panel.dataset.roomPanel === String(roomId);
+            const isMatch = panel.dataset.roomPanel === nextRoomId;
             panel.hidden = !isMatch;
             if (isMatch) {
                 if (activeAreaLabel) activeAreaLabel.textContent = panel.dataset.areaName || '';
                 if (activeRoomLabel) activeRoomLabel.textContent = panel.dataset.roomName || 'Danh sách bàn';
+                activeRoomFee = Number(panel.dataset.roomFee || 0);
+                activeRoomTypeLabel = panel.dataset.roomTypeLabel || 'Phòng Thường';
             }
         });
 
@@ -310,6 +365,8 @@ foreach ($items as $item) {
 
     function backToRooms() {
         roomInput.value = '0';
+        activeRoomFee = 0;
+        activeRoomTypeLabel = '—';
         tableChoices.forEach((choice) => {
             choice.checked = false;
         });
@@ -318,12 +375,30 @@ foreach ($items as $item) {
         refreshSelection();
     }
 
+    function updateCostSummary() {
+        const selectedOption = comboSelect ? comboSelect.options[comboSelect.selectedIndex] : null;
+        const comboFee = selectedOption ? Number(selectedOption.dataset.price || 0) : 0;
+        const estimatedTotal = activeRoomFee + comboFee + foodSubtotal;
+        const depositAmount = Math.round(estimatedTotal * 0.25);
+
+        const sumRoomType = document.getElementById('summary-room-type');
+        const sumRoomFee = document.getElementById('summary-room-fee');
+        const sumComboFee = document.getElementById('summary-combo-fee');
+        const sumTotal = document.getElementById('summary-estimated-total');
+        const sumDeposit = document.getElementById('summary-deposit-amount');
+
+        if (sumRoomType) sumRoomType.textContent = activeRoomFee > 0 ? activeRoomTypeLabel : 'Chưa chọn phòng';
+        if (sumRoomFee) sumRoomFee.textContent = formatVnd(activeRoomFee);
+        if (sumComboFee) sumComboFee.textContent = formatVnd(comboFee);
+        if (sumTotal) sumTotal.textContent = formatVnd(estimatedTotal);
+        if (sumDeposit) sumDeposit.textContent = formatVnd(depositAmount);
+    }
+
     function refreshSelection() {
         const selectedRoom = roomInput.value;
         const labels = [];
         let count = 0;
         let capacity = 0;
-        let fee = 0;
 
         tableChoices.forEach((choice) => {
             const optionEl = choice.closest('.table-option');
@@ -336,49 +411,50 @@ foreach ($items as $item) {
             if (choice.checked) {
                 count++;
                 capacity += Number(optionEl.dataset.capacity || 0);
-                fee += Number(optionEl.dataset.fee || 0);
                 labels.push(optionEl.dataset.tableLabel || choice.value);
             }
         });
 
-        // Chặn tích thừa bàn khi tổng sức chứa đã đạt số khách yêu cầu
         const hasEnoughCapacity = capacity >= guestCount;
         tableChoices.forEach((choice) => {
             const optionEl = choice.closest('.table-option');
             const isLocked = optionEl && optionEl.classList.contains('is-unavailable');
             if (choice.dataset.roomId === selectedRoom && !isLocked) {
-                const capThis = !choice.checked && hasEnoughCapacity;
+                const capThis = guestCount <= 2 && count > 0 && !choice.checked;
                 choice.disabled = capThis;
                 optionEl.classList.toggle('is-capped', capThis);
             }
         });
 
+        if (selectAllTablesButton) selectAllTablesButton.classList.toggle('hidden', guestCount <= 2 || !selectedRoom || selectedRoom === '0');
+        if (partyTableRule) partyTableRule.textContent = guestCount <= 2
+            ? 'Nhóm từ 1–2 khách chỉ được chọn 1 bàn.'
+            : 'Nhóm từ 3 khách trở lên được chọn nhiều bàn hoặc tất cả bàn trống trong cùng phòng.';
+
         const missing = Math.max(0, guestCount - capacity);
+        const countEl = document.getElementById('selected-table-count');
         const listEl = document.getElementById('selected-table-list');
         const ratioEl = document.getElementById('selected-capacity-ratio');
-        const feeEl = document.getElementById('selected-table-fee');
+        const roomTypeEl = document.getElementById('selected-room-type-label');
+        const feeEl = document.getElementById('selected-room-fee');
         const hintEl = document.getElementById('capacity-hint');
 
-        if (listEl) listEl.textContent = labels.length > 0 ? labels.join(' + ') : 'Chưa chọn bàn nào';
-        if (ratioEl) ratioEl.textContent = capacity + ' / ' + guestCount + ' chỗ';
-        if (feeEl) feeEl.textContent = new Intl.NumberFormat('vi-VN').format(fee) + ' đ';
+        if (countEl) countEl.textContent = count + ' bàn';
+        if (listEl) listEl.textContent = labels.length > 0 ? labels.join(', ') : 'Chưa chọn bàn nào';
+        if (ratioEl) ratioEl.textContent = capacity + ' / ' + guestCount + ' khách' + (hasEnoughCapacity && count > 0 ? ' — Đã đủ chỗ' : '');
+        if (roomTypeEl) roomTypeEl.textContent = activeRoomTypeLabel;
+        if (feeEl) feeEl.textContent = formatVnd(activeRoomFee);
         if (hintEl) {
             if (count === 0 || missing > 0) {
                 hintEl.textContent = 'Vui lòng chọn thêm bàn (còn thiếu ' + missing + ' chỗ)';
                 hintEl.classList.remove('is-ready');
             } else {
-                hintEl.textContent = 'Đã đủ sức chứa cho ' + guestCount + ' khách. Bạn có thể bấm Đặt cọc để hoàn tất.';
+                hintEl.textContent = 'Đã đủ sức chứa cho ' + guestCount + ' khách. Thanh toán cọc qua VNPay Sandbox để hoàn tất đặt bàn.';
                 hintEl.classList.add('is-ready');
             }
         }
 
-        if (submitButton) {
-            submitButton.disabled = count === 0 || missing > 0;
-        }
-        document.getElementById('selected-table-count').textContent = String(count);
-        document.getElementById('selected-capacity').textContent = String(capacity);
-        document.getElementById('selected-table-fee').textContent = new Intl.NumberFormat('vi-VN').format(fee) + ' đ';
-        document.getElementById('remaining-guests').textContent = String(Math.max(0, guestCount - capacity));
+        updateCostSummary();
         submitButtons.forEach((btn) => {
             btn.disabled = count === 0 || capacity < guestCount;
         });
@@ -392,7 +468,55 @@ foreach ($items as $item) {
         backBtn.addEventListener('click', backToRooms);
     }
 
+    if (comboSelect) {
+        comboSelect.addEventListener('change', updateCostSummary);
+    }
+
     tableChoices.forEach((choice) => choice.addEventListener('change', refreshSelection));
+
+    if (guestCountInput) {
+        guestCountInput.addEventListener('input', () => {
+            const nextCount = Number.parseInt(guestCountInput.value, 10);
+            if (!Number.isInteger(nextCount) || nextCount < 1) return;
+            guestCount = nextCount;
+            if (bookingGuestCount) bookingGuestCount.value = String(guestCount);
+            const guestSummary = document.getElementById('booking-guest-summary');
+            if (guestSummary) guestSummary.textContent = guestCount + ' khách';
+            if (guestCount <= 2) {
+                let keptOne = false;
+                tableChoices.forEach((choice) => {
+                    if (!choice.checked) return;
+                    if (!keptOne) keptOne = true;
+                    else choice.checked = false;
+                });
+            }
+            document.querySelectorAll('[data-room-card]').forEach((card) => {
+                const fits = Number(card.dataset.availableCapacity || 0) >= guestCount;
+                const button = card.querySelector('[data-select-room]');
+                const warning = card.querySelector('[data-capacity-warning]');
+                if (button) {
+                    button.disabled = !fits;
+                    button.textContent = fits ? 'Xem & chọn ghép bàn →' : 'Không đủ sức chứa';
+                }
+                if (warning) warning.hidden = fits;
+                card.classList.toggle('is-full', !fits);
+            });
+            refreshSelection();
+        });
+    }
+
+    if (selectAllTablesButton) {
+        selectAllTablesButton.addEventListener('click', () => {
+            const selectedRoom = roomInput.value;
+            tableChoices.forEach((choice) => {
+                const option = choice.closest('.table-option');
+                if (choice.dataset.roomId === selectedRoom && option && !option.classList.contains('is-unavailable')) {
+                    choice.checked = true;
+                }
+            });
+            refreshSelection();
+        });
+    }
 
     if (Number(roomInput.value) > 0) {
         openRoom(roomInput.value);

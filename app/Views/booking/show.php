@@ -14,7 +14,9 @@ $messages = [
     'cancelled' => ['alert-success', 'Đặt bàn đã được hủy.'],
     'deposit-pending' => ['alert-success', 'Yêu cầu đặt bàn đã được gửi. Trạng thái hiện tại: Chờ xác nhận bàn.'],
     'deposit-claimed' => ['alert-success', 'Đã gửi thông báo cho nhà hàng kiểm tra giao dịch. Tiền cọc chỉ được xác nhận sau khi nhân viên đối soát.'],
-    'deposit-received' => ['alert-success', 'Nhà hàng đã xác nhận nhận tiền cọc cho lượt đặt bàn này.'],
+    'deposit-received' => ['alert-success', 'Đặt cọc qua VNPay Sandbox đã được xác nhận tự động.'],
+    'vnpay-deposit-success' => ['alert-success', 'Thanh toán đặt cọc qua VNPAY Sandbox thành công! Lượt đặt bàn đã được xác nhận.'],
+    'vnpay-deposit-failed' => ['alert-error', 'Thanh toán đặt cọc qua VNPAY không thành công hoặc đã bị hủy. Bàn giữ chỗ đã được giải phóng, vui lòng đặt lại nếu cần.'],
     'deposit-unavailable' => ['alert-error', 'Lượt đặt bàn hiện không còn ở trạng thái có thể thanh toán tiền cọc.'],
     'cannot-cancel' => ['alert-error', 'Trạng thái hiện tại không cho phép hủy đặt bàn.'],
 ];
@@ -26,7 +28,12 @@ $messages = [
 </section>
 <section class="booking-detail-shell">
     <?php if (isset($messages[$message])): ?>
-        <div class="alert <?= View::escape($messages[$message][0]) ?>" role="status"><?= View::escape($messages[$message][1]) ?></div>
+        <div class="alert <?= View::escape($messages[$message][0]) ?>" role="status">
+            <?= View::escape($messages[$message][1]) ?>
+            <?php if ($message === 'vnpay-deposit-failed'): ?>
+                <a class="text-link" href="/bookings/new" style="margin-left: 8px;">Đặt bàn lại →</a>
+            <?php endif; ?>
+        </div>
     <?php endif; ?>
     <div class="booking-detail-grid">
         <article class="booking-step">
@@ -37,17 +44,30 @@ $messages = [
             <dl class="booking-data">
                 <div><dt>Thời gian</dt><dd><?= View::escape(date('d/m/Y', strtotime($booking['booking_date']))) ?> · <?= View::escape(substr((string) $booking['booking_time'], 0, 5)) ?></dd></div>
                 <div><dt>Số khách</dt><dd><?= (int) $booking['number_of_guests'] ?></dd></div>
-                <div><dt>Khu vực & bàn</dt><dd><?= View::escape($booking['area_name'] ?? 'Chưa xếp') ?> · <?= View::escape($booking['table_code'] ?? 'Chưa xếp') ?></dd></div>
+                <?php
+                $bookedTables = $bookedTables ?? [];
+                $tableSummary = $bookedTables !== []
+                    ? implode(', ', array_map(
+                        static fn (array $t): string => ($t['name'] ?? $t['code'] ?? '') . ' (' . (int) ($t['capacity'] ?? 0) . ' chỗ)',
+                        $bookedTables
+                    ))
+                    : (string) ($booking['table_code'] ?? 'Chưa xếp');
+                $roomTypeLabel = ($booking['room_type'] ?? 'standard') === 'vip' ? 'Phòng VIP' : 'Phòng Thường';
+                $roomFeeValue = (float) ($booking['room_booking_fee'] ?? (($booking['room_type'] ?? 'standard') === 'vip' ? 250000 : 100000));
+                ?>
+                <div><dt>Phòng &amp; bàn</dt><dd><?= View::escape($booking['room_name'] ?? $booking['area_name'] ?? 'Chưa xếp') ?> (<?= View::escape($roomTypeLabel) ?>) · <?= View::escape($tableSummary) ?></dd></div>
+                <div><dt>Phí phòng</dt><dd><?= View::currency((int) round($roomFeeValue)) ?></dd></div>
                 <?php if (!empty($booking['combo_name'])): ?><div><dt>Gói combo / setup</dt><dd><?= View::escape($booking['combo_name']) ?> (<?= View::currency((string) ($booking['combo_price'] ?? '0')) ?>)</dd></div><?php endif; ?>
+                <?php if ((float) ($booking['estimated_total'] ?? 0) > 0): ?><div><dt>Tổng dự kiến</dt><dd><strong><?= View::currency($booking['estimated_total']) ?></strong></dd></div><?php endif; ?>
                 <?php if ((float) ($booking['deposit_amount'] ?? 0) > 0): ?><div><dt>Tiền đặt cọc</dt><dd><?= View::currency($booking['deposit_amount']) ?></dd></div><?php endif; ?>
                 <div><dt>Người đặt</dt><dd><?= View::escape($booking['customer_name']) ?></dd></div>
                 <div><dt>Số điện thoại</dt><dd><?= View::escape($booking['customer_phone']) ?></dd></div>
                 <div><dt>Ghi chú</dt><dd><?= nl2br(View::escape($booking['notes'] ?? 'Không có')) ?></dd></div>
             </dl>
             <?php if ((float) ($booking['deposit_amount'] ?? 0) > 0 && empty($booking['deposit_received_at']) && in_array($booking['status'], ['pending', 'confirmed'], true)): ?>
-                <a class="button button-small" href="/bookings/<?= (int) $booking['id'] ?>/deposit">Thanh toán / xem lại tiền cọc</a>
+                <a class="button button-small" href="/bookings/<?= (int) $booking['id'] ?>/deposit">Thanh toán cọc qua VNPay (Sandbox)</a>
             <?php elseif (!empty($booking['deposit_received_at'])): ?>
-                <p class="alert alert-success" role="status">Tiền cọc đã được nhà hàng xác nhận.</p>
+                <p class="alert alert-success" role="status"><?= ($booking['payment_method'] ?? '') === 'VNPAY_SANDBOX' ? 'Đã thanh toán cọc qua VNPay Sandbox.' : 'Tiền cọc đã được xác nhận.' ?></p>
             <?php endif; ?>
             <?php if (in_array($booking['status'], ['pending', 'confirmed'], true)): ?>
                 <form action="/account/bookings/<?= (int) $booking['id'] ?>/cancel" method="post" onsubmit="return confirm('Bạn có chắc muốn hủy lượt đặt bàn này? Tiền đặt cọc đã thanh toán sẽ không được hoàn lại.')">

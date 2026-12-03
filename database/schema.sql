@@ -189,6 +189,9 @@ CREATE TABLE `bookings` (
   `table_id` bigint,
   `combo_id` bigint NULL,
   `deposit_amount` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `deposit_status` ENUM('unpaid', 'pending', 'paid', 'failed') NOT NULL DEFAULT 'unpaid',
+  `payment_method` varchar(30) NULL,
+  `deposit_transaction_no` varchar(100) NULL,
   `voucher_code` varchar(50) NULL,
   `voucher_discount_type` ENUM('percentage', 'fixed') NULL,
   `voucher_discount_value` decimal(12,2) NULL,
@@ -233,6 +236,8 @@ CREATE TABLE `booking_table_histories` (
   `id` bigint PRIMARY KEY AUTO_INCREMENT,
   `booking_id` bigint NOT NULL,
   `room_id` bigint NULL,
+  `old_room_id` bigint NULL,
+  `new_room_id` bigint NULL,
   `old_table_ids` json NULL,
   `new_table_ids` json NULL,
   `old_total_fee` decimal(12,2) NOT NULL DEFAULT 0.00,
@@ -244,6 +249,8 @@ CREATE TABLE `booking_table_histories` (
   INDEX `idx_booking_table_histories_booking` (`booking_id`, `created_at`),
   CONSTRAINT `fk_booking_table_histories_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_booking_table_histories_room` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_booking_table_histories_old_room` FOREIGN KEY (`old_room_id`) REFERENCES `rooms` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_booking_table_histories_new_room` FOREIGN KEY (`new_room_id`) REFERENCES `rooms` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_booking_table_histories_user` FOREIGN KEY (`changed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

@@ -119,9 +119,12 @@ $areaMap = $db->query('SELECT name, id FROM dining_areas')->fetchAll(PDO::FETCH_
 
 // 3b. Default Rooms (Mỗi khu vực có ít nhất 1 phòng mặc định để khớp luồng đặt bàn theo phòng)
 $db->exec(
-    "INSERT IGNORE INTO rooms (room_type_id, code, name, description, is_active, sort_order)
-     SELECT a.id, CONCAT('ROOM-AUTO-', a.id), CONCAT('Phòng ', a.name),
-            'Phòng mặc định theo khu vực ẩm thực.', 1, a.sort_order
+    "INSERT IGNORE INTO rooms (room_type_id, code, name, description, room_type, booking_fee, is_active, sort_order)
+     SELECT a.id, CONCAT('ROOM-AUTO-', a.id), CASE WHEN a.name LIKE 'Phòng %' THEN a.name ELSE CONCAT('Phòng ', a.name) END,
+            'Phòng mặc định theo khu vực ẩm thực.',
+            CASE WHEN LOWER(a.name) LIKE '%vip%' THEN 'vip' ELSE 'standard' END,
+            CASE WHEN LOWER(a.name) LIKE '%vip%' THEN 250000.00 ELSE 100000.00 END,
+            1, a.sort_order
      FROM dining_areas a"
 );
 $roomByAreaMap = $db->query('SELECT room_type_id, MIN(id) FROM rooms GROUP BY room_type_id')->fetchAll(PDO::FETCH_KEY_PAIR);

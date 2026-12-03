@@ -408,7 +408,9 @@ final class Table extends BaseModel
                        o.status AS order_status, o.payment_status
                 FROM restaurant_tables t
                 INNER JOIN dining_areas a ON a.id = t.area_id
-                LEFT JOIN orders o ON o.table_id = t.id AND o.status NOT IN ("completed", "cancelled") AND o.payment_status IN ("unpaid", "pending_verification")'
+                LEFT JOIN orders o ON (o.table_id = t.id OR EXISTS (
+                    SELECT 1 FROM booking_tables bt WHERE bt.booking_id = o.booking_id AND bt.table_id = t.id
+                )) AND o.status NOT IN ("completed", "cancelled") AND o.payment_status IN ("unpaid", "pending_verification")'
             . ($conditions !== [] ? ' WHERE ' . implode(' AND ', $conditions) : '')
             . ' ORDER BY CASE 
                     WHEN t.status IN ("serving", "in_use", "awaiting_payment") THEN 1
