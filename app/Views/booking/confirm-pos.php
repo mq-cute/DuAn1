@@ -62,7 +62,6 @@ $currency = static fn (float|int|string $amount): string => View::currency((stri
                 <dl class="space-y-3 text-sm">
                     <div class="flex justify-between gap-3"><dt class="text-slate-500">Tiền món</dt><dd class="font-semibold text-slate-900"><?= $currency($foodSubtotal) ?></dd></div>
                     <?php if ($tableFee > 0): ?><div class="flex justify-between gap-3"><dt class="text-slate-500">Phí bàn</dt><dd class="font-semibold text-slate-900"><?= $currency($tableFee) ?></dd></div><?php endif; ?>
-                    <?php if ($setupFee > 0): ?><div class="flex justify-between gap-3"><dt class="text-slate-500">Combo / setup</dt><dd class="font-semibold text-slate-900"><?= $currency($setupFee) ?></dd></div><?php endif; ?>
                     <div class="flex justify-between gap-3 border-t border-slate-100 pt-3"><dt class="text-slate-500">Tạm tính</dt><dd class="font-semibold text-slate-900"><?= $currency($subtotal) ?></dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-slate-500">Phí phục vụ (5%)</dt><dd class="font-semibold text-slate-900"><?= $currency($serviceCharge) ?></dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-slate-500">Thuế (8%)</dt><dd class="font-semibold text-slate-900"><?= $currency($tax) ?></dd></div>

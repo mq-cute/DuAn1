@@ -26,8 +26,7 @@
                 <a href="/" class="nav-link <?= ($_SERVER['REQUEST_URI'] ?? '') === '/' ? 'is-active' : '' ?>">Trang chủ</a>
                 <a href="/menu" class="nav-link">Thực đơn</a>
                 <a href="/bookings/new" class="nav-link">Đặt bàn trực tuyến</a>
-                <a href="/#combos-setup" class="nav-link">Ưu đãi & Voucher</a>
-                <a href="/#combos-setup" class="nav-link">Dạ tiệc độc bản & Không gian</a>
+                <a href="/bookings/new" class="nav-link">Ưu đãi & Voucher</a>
                 <a href="/cart" class="nav-link">Giỏ món</a>
 
                 <?php if (($currentUser['role'] ?? '') === 'customer'): ?>
@@ -93,7 +92,7 @@
                         <span class="footer-brand-sub">HAUTE CUISINE</span>
                     </div>
                     <p class="footer-desc">
-                        Đỉnh cao nghệ thuật ẩm thực đương đại kết hợp tinh hoa truyền thống thế giới. Foodies mang đến những trải nghiệm dạ tiệc thanh lịch, xứng tầm đẳng cấp người sành ăn.
+                        Đỉnh cao ẩm thực đương đại kết hợp tinh hoa truyền thống thế giới. Foodies mang đến trải nghiệm ẩm thực tinh tế, xứng tầm người sành ăn.
                     </p>
                     <div class="footer-badge">
                         <span class="footer-badge-dot"></span>
@@ -128,8 +127,8 @@
                     <h4 class="footer-heading">CHÍNH SÁCH & HỖ TRỢ</h4>
                     <ul class="footer-links-list">
                         <li><a href="/bookings/new">Quy định đặt bàn</a></li>
-                        <li><a href="/#combos-setup">Hủy bàn & Hoàn tiền</a></li>
-                        <li><a href="/#combos-setup">Tiêu chuẩn trang phục VIP</a></li>
+                        <li><a href="/bookings/new">Hủy bàn & Hoàn tiền</a></li>
+                        <li><a href="/bookings/new">Tiêu chuẩn phục vụ</a></li>
                         <li><a href="/">Bảo mật thông tin khách hàng</a></li>
                         <li><a href="/menu">Chính sách dị ứng thực phẩm</a></li>
                     </ul>
@@ -139,7 +138,7 @@
                 <div class="footer-col">
                     <h4 class="footer-heading">ĐẶC QUYỀN THÀNH VIÊN</h4>
                     <p class="footer-sub-text">
-                        Đăng ký nhận thư ngỏ dạ tiệc, lịch thử rượu mới và voucher ưu đãi dành riêng cho quý khách.
+                        Đăng ký nhận thông tin thực đơn mới, lịch thử rượu và voucher ưu đãi dành riêng cho quý khách.
                     </p>
                     <form class="footer-newsletter-form" onsubmit="event.preventDefault(); alert('Cảm ơn quý khách đã đăng ký nhận bản tin đặc quyền!');">
                         <div class="fn-input-wrap">

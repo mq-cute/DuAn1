@@ -8,26 +8,22 @@ use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Csrf;
 use App\Core\Database;
-use App\Models\ComboSetup;
 use App\Models\Voucher;
 use Throwable;
 
 final class PromotionAdminController extends Controller
 {
-    public function combos(): void
+    public function vouchers(): void
     {
         $currentUser = $this->requireRole('admin');
         $db = Database::connection();
-        $comboModel = new ComboSetup($db);
         $voucherModel = new Voucher($db);
 
-        $combos = $comboModel->allActive();
         $vouchers = $voucherModel->allActive();
 
         $this->render('admin/promotions/index', [
-            'pageTitle' => 'Quản Lý Combo & Khuyến Mãi — FOODIES Admin',
+            'pageTitle' => 'Quản Lý Voucher — FOODIES Admin',
             'currentUser' => $currentUser,
-            'combos' => $combos,
             'vouchers' => $vouchers,
             'csrfToken' => Csrf::token(),
             'message' => is_string($_GET['message'] ?? null) ? $_GET['message'] : '',
@@ -39,7 +35,7 @@ final class PromotionAdminController extends Controller
     {
         $this->requireRole('admin');
         if (!$this->verifyCsrf()) {
-            $this->redirect('/admin/combos?error=invalid_csrf');
+            $this->redirect('/admin/vouchers?error=invalid_csrf');
         }
 
         $code = strtoupper(trim((string)($_POST['code'] ?? '')));
@@ -52,7 +48,7 @@ final class PromotionAdminController extends Controller
         $endDate = (string)($_POST['end_date'] ?? date('Y-m-d H:i:s', strtotime('+30 days')));
 
         if ($code === '' || $title === '' || $discountValue <= 0) {
-            $this->redirect('/admin/combos?error=invalid_data');
+            $this->redirect('/admin/vouchers?error=invalid_data');
         }
 
         $db = Database::connection();
@@ -71,34 +67,10 @@ final class PromotionAdminController extends Controller
                 'sdate' => $startDate,
                 'edate' => $endDate,
             ]);
-            $this->redirect('/admin/combos?message=voucher_created');
+            $this->redirect('/admin/vouchers?message=voucher_created');
         } catch (Throwable) {
-            $this->redirect('/admin/combos?error=code_exists');
+            $this->redirect('/admin/vouchers?error=code_exists');
         }
     }
 
-    public function setups(): void
-    {
-        $currentUser = $this->requireRole('admin');
-        $db = Database::connection();
-
-        $stmt = $db->query(
-            "SELECT b.*, t.name as table_name, t.code as table_code, t.is_vip, t.table_fee, t.vip_privileges,
-                    c.name as combo_name, c.price as combo_price, c.includes as setup_details
-             FROM bookings b
-             JOIN restaurant_tables t ON t.id = b.table_id
-             LEFT JOIN combo_setups c ON c.id = b.combo_id
-             WHERE b.booking_date >= CURDATE()
-               AND (b.combo_id IS NOT NULL OR b.notes LIKE '%setup%' OR t.is_vip = 1)
-             ORDER BY b.booking_date ASC, b.booking_time ASC"
-        );
-        $setups = $stmt->fetchAll(\PDO::FETCH_ASSOC);
-
-        $this->render('admin/setups/index', [
-            'pageTitle' => 'Quản Lý Yêu Cầu Setup Riêng & Tiệc Độc Bản — FOODIES Admin',
-            'currentUser' => $currentUser,
-            'setups' => $setups,
-            'csrfToken' => Csrf::token(),
-        ], 200, 'layouts/admin');
-    }
 }

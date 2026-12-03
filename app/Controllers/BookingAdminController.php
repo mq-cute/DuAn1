@@ -227,8 +227,7 @@ final class BookingAdminController extends Controller
                 static fn(array $table): float => (float) $table['table_fee_snapshot'],
                 $bookedTables
             ));
-        $setupFee = (float) ($booking['combo_price'] ?? 0);
-        $subtotal = $foodSubtotal + $tableFee + $setupFee;
+        $subtotal = $foodSubtotal + $tableFee;
         $pricing = (new \App\Models\RestaurantSetting(Database::connection()))->getPricingRates();
         $serviceCharge = round($subtotal * $pricing['service_charge_rate']);
         $tax = round($subtotal * $pricing['tax_rate']);
@@ -242,7 +241,6 @@ final class BookingAdminController extends Controller
             'details' => $details,
             'foodSubtotal' => $foodSubtotal,
             'tableFee' => $tableFee,
-            'setupFee' => $setupFee,
             'subtotal' => $subtotal,
             'serviceCharge' => $serviceCharge,
             'tax' => $tax,
@@ -282,7 +280,7 @@ final class BookingAdminController extends Controller
         }
     }
 
-    // MỞ BÀN TỪ ĐƠN ĐẶT TRƯỚC (NHẬN KHÁCH & TẠO ORDER ĐẦY ĐỦ TIỀN BÀN + SETUP + MÓN)
+    // MỞ BÀN TỪ ĐƠN ĐẶT TRƯỚC (NHẬN KHÁCH & TẠO ORDER)
     public function openTable(string $id): void
     {
         $user = $this->requireRole('admin', 'staff');

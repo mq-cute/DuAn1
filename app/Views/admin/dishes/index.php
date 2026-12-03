@@ -41,10 +41,6 @@ foreach ($dishes as $d) {
                 <span class="material-symbols-outlined text-[16px]">category</span>
                 <span>Quản lý Danh mục</span>
             </a>
-            <a href="/admin/combos" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-gold hover:text-gold-dark text-xs font-bold transition shadow-sm flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-[16px]">stars</span>
-                <span>Thiết lập Combo Tiệc</span>
-            </a>
             <a href="/admin/menu/dishes/new" class="px-4 py-2 bg-gradient-to-r from-admin-navy to-slate-800 text-gold text-xs font-bold rounded-xl border border-gold/30 shadow-sm hover:shadow flex items-center gap-1.5">
                 <span class="material-symbols-outlined text-[16px]">add_circle</span>
                 <span>Thêm Món Ăn Mới (+)</span>
@@ -60,51 +56,25 @@ foreach ($dishes as $d) {
         </div>
     <?php endif; ?>
 
-    <!-- 5 Metrics Cards (Theo Ảnh số 4) -->
-    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
+    <!-- Metrics Cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">TỔNG SỐ MÓN ĂN</span>
-            <div class="flex items-baseline gap-2">
-                <strong class="text-2xl font-headline font-bold text-slate-900"><?= $totalDishes ?></strong>
-                <span class="text-slate-400 text-xs font-normal">/ <?= count($categories) ?> Danh mục</span>
-            </div>
-            <span class="text-[10px] text-slate-400 block">&bull; Cập nhật 4 phút trước</span>
+            <div class="flex items-baseline gap-2"><strong class="text-2xl font-headline font-bold text-slate-900"><?= $totalDishes ?></strong><span class="text-slate-400 text-xs font-normal">/ <?= count($categories) ?> Danh mục</span></div>
         </div>
-
         <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">ĐANG PHỤC VỤ</span>
-            <div class="flex items-baseline gap-2">
-                <strong class="text-2xl font-headline font-bold text-emerald-700"><?= $availableCount ?></strong>
-                <span class="text-emerald-700 text-xs font-bold"><?= $totalDishes > 0 ? round(($availableCount / $totalDishes) * 100, 1) : 0 ?>%</span>
-            </div>
+            <div class="flex items-baseline gap-2"><strong class="text-2xl font-headline font-bold text-emerald-700"><?= $availableCount ?></strong><span class="text-emerald-700 text-xs font-bold"><?= $totalDishes > 0 ? round(($availableCount / $totalDishes) * 100, 1) : 0 ?>%</span></div>
             <span class="text-[10px] text-emerald-600 font-semibold block">Sẵn sàng gọi món</span>
         </div>
-
         <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">TẠM HẾT MÓN (STOCK-OUT)</span>
-            <div class="flex items-baseline gap-2">
-                <strong class="text-2xl font-headline font-bold text-rose-700"><?= sprintf('%02d', $outOfStockCount) ?></strong>
-                <span class="text-rose-600 text-xs font-normal">Bếp cần bù</span>
-            </div>
-            <span class="text-[10px] text-rose-600 font-semibold block">&Delta; 2 nguyên liệu nhập khẩu trễ</span>
+            <div class="flex items-baseline gap-2"><strong class="text-2xl font-headline font-bold text-rose-700"><?= sprintf('%02d', $outOfStockCount) ?></strong><span class="text-rose-600 text-xs font-normal">Bếp cần bù</span></div>
         </div>
-
         <div class="bg-admin-navy text-white p-4 rounded-2xl border border-slate-800 shadow-sm space-y-1">
             <span class="text-[10px] font-bold uppercase tracking-wider text-gold-light block">MICHELIN SIGNATURE</span>
-            <div class="flex items-baseline gap-2">
-                <strong class="text-2xl font-headline font-bold text-gold">08</strong>
-                <span class="text-slate-400 text-xs font-normal">Đặc sản VIP</span>
-            </div>
+            <div class="flex items-baseline gap-2"><strong class="text-2xl font-headline font-bold text-gold">08</strong><span class="text-slate-400 text-xs font-normal">Đặc sản VIP</span></div>
             <span class="text-[10px] text-gold-light/80 block">Chiếm 54% tổng doanh số</span>
-        </div>
-
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">COMBO TIỆC KÍCH HOẠT</span>
-            <div class="flex items-baseline gap-2">
-                <strong class="text-2xl font-headline font-bold text-slate-900">06</strong>
-                <span class="text-slate-400 text-xs font-normal">Set Menu</span>
-            </div>
-            <span class="text-[10px] text-slate-500 block">Áp dụng 2 sảnh tiệc riêng</span>
         </div>
     </div>
 

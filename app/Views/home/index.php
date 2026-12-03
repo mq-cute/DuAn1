@@ -5,7 +5,6 @@ $activeVoucher = !empty($vouchers) ? $vouchers[0] : null;
 $areas = $areas ?? [];
 $featuredDishes = $featuredDishes ?? [];
 $categories = $categories ?? [];
-$combos = $combos ?? [];
 $selectedCategorySlug = $selectedCategorySlug ?? null;
 ?>
 
@@ -65,7 +64,7 @@ $selectedCategorySlug = $selectedCategorySlug ?? null;
                         <option value="12:00">12:00 - Trưa</option>
                         <option value="12:30">12:30 - Trưa</option>
                         <option value="18:00">18:00 - Tối</option>
-                        <option value="19:00" selected>19:00 - Dạ tiệc tối</option>
+                        <option value="19:00" selected>19:00 - Bữa tối</option>
                         <option value="20:00">20:00 - Tối</option>
                     </select>
                 </div>
@@ -170,7 +169,7 @@ $selectedCategorySlug = $selectedCategorySlug ?? null;
     <div class="hp-container">
         <div class="hp-menu-header">
             <div>
-                <span class="hp-eyebrow">KIỆT TÁC DẠ TIỆC</span>
+                <span class="hp-eyebrow">ẨM THỰC ĐẶC SẮC</span>
                 <h2 class="hp-section-title">Thực Đơn Trứ Danh <em>Foodies</em></h2>
             </div>
             <div class="hp-category-tabs">
@@ -242,120 +241,6 @@ $selectedCategorySlug = $selectedCategorySlug ?? null;
     </div>
 </section>
 
-<!-- ================= DẠ TIỆC & SETUP KHÔNG GIAN ĐỘC BẢN ================= -->
-<section class="hp-section hp-setup-section" id="combos-setup">
-    <div class="hp-container">
-        <div class="hp-setup-wrapper">
-            <div class="hp-setup-content">
-                <span class="hp-eyebrow-light">ĐẶC QUYỀN THIẾT KẾ RIÊNG</span>
-                <h2 class="hp-setup-title">Dạ Tiệc & Setup Không Gian Độc Bản</h2>
-                <p class="hp-setup-sub">
-                    Biến mỗi khoảnh khắc quan trọng thành ký ức vô giá. Đội ngũ chuyên gia tổ chức tiệc Foodies sẵn sàng cá nhân hóa 100% không gian theo từng chi tiết mong muốn của quý khách.
-                </p>
-
-                <div class="hp-setup-features">
-                    <div class="hp-feature-item">
-                        <div class="hp-feature-icon">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                        </div>
-                        <div>
-                            <h4>Kỷ Niệm Tình Yêu</h4>
-                            <p>Hoa hồng Ecuador, nến thơm & menu lãng mạn.</p>
-                        </div>
-                    </div>
-
-                    <div class="hp-feature-item">
-                        <div class="hp-feature-icon">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 4.8 0 0 1 12 8a4.8 4.8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>
-                        </div>
-                        <div>
-                            <h4>Sinh Nhật Sang Trọng</h4>
-                            <p>Bánh kem nghệ nhân & backdrop chụp ảnh độc quyền.</p>
-                        </div>
-                    </div>
-
-                    <div class="hp-feature-item">
-                        <div class="hp-feature-icon">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10l-2 9H9L7 4z"/><line x1="3" y1="4" x2="21" y2="4"/></svg>
-                        </div>
-                        <div>
-                            <h4>Tiệc Rượu Doanh Nhân</h4>
-                            <p>Hầm rượu Grand Cru & Sommelier tư vấn.</p>
-                        </div>
-                    </div>
-
-                    <div class="hp-feature-item">
-                        <div class="hp-feature-icon">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-                        </div>
-                        <div>
-                            <h4>Phòng VIP Gia Đình</h4>
-                            <p>Không gian cách âm tuyệt đối, ấm cúng.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="hp-setup-cta">
-                    <a href="/bookings/new?type=setup" class="hp-btn hp-btn-primary">YÊU CẦU TƯ VẤN GÓI SETUP</a>
-                    <span class="hp-hotline-note">Hotline VIP: <strong>(028) 3988 8888</strong></span>
-                </div>
-            </div>
-
-            <!-- Mosaic Gallery bên phải -->
-            <div class="hp-setup-mosaic">
-                <div class="hp-mosaic-item hp-mosaic-1">
-                    <img src="https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&q=80" alt="Bàn tiệc lãng mạn" loading="lazy">
-                </div>
-                <div class="hp-mosaic-item hp-mosaic-2">
-                    <img src="https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=600&q=80" alt="Setup tiệc sinh nhật hoa tươi" loading="lazy">
-                </div>
-                <div class="hp-mosaic-item hp-mosaic-3">
-                    <img src="https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=600&q=80" alt="Hầm rượu Sommelier" loading="lazy">
-                </div>
-                <div class="hp-mosaic-item hp-mosaic-4">
-                    <img src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=600&q=80" alt="Không gian phòng tiệc sang trọng" loading="lazy">
-                </div>
-            </div>
-        </div>
-
-        <!-- Danh sách các gói Combo / Setup từ Database -->
-        <?php if (!empty($combos)): ?>
-            <div class="hp-combos-carousel">
-                <div class="hp-combos-header">
-                    <h3 class="hp-combos-title">Các Gói Combo & Setup Thịnh Hành Đã Sẵn Sàng</h3>
-                    <p class="hp-combos-sub">Chọn gói thiết kế trọn gói tiết kiệm thời gian chuẩn bị</p>
-                </div>
-                <div class="hp-combos-grid">
-                    <?php foreach ($combos as $cb): ?>
-                        <div class="hp-combo-card">
-                            <div class="hp-combo-img">
-                                <img src="<?= View::escape($cb['image'] ?? 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80') ?>" alt="<?= View::escape($cb['name']) ?>">
-                                <span class="hp-combo-badge"><?= View::escape($cb['suitable_for'] ?? 'Gói cao cấp') ?></span>
-                            </div>
-                            <div class="hp-combo-info">
-                                <h4><?= View::escape($cb['name']) ?></h4>
-                                <p class="hp-combo-subtitle"><?= View::escape($cb['subtitle'] ?? '') ?></p>
-                                <div class="hp-combo-includes">
-                                    <strong>Bao gồm:</strong> <?= View::escape($cb['includes'] ?? '') ?>
-                                </div>
-                                <div class="hp-combo-footer">
-                                    <div class="hp-combo-price">
-                                        <span class="hp-price-val"><?= View::currency($cb['price']) ?></span>
-                                        <?php if (!empty($cb['original_price'])): ?>
-                                            <span class="hp-price-orig"><?= View::currency($cb['original_price']) ?></span>
-                                        <?php endif; ?>
-                                    </div>
-                                    <a href="/bookings/new?combo_id=<?= (int)$cb['id'] ?>" class="hp-btn-sm-primary">ĐẶT GÓI NÀY</a>
-                                </div>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-        <?php endif; ?>
-    </div>
-</section>
-
 <!-- ================= ĐÁNH GIÁ THỰC KHÁCH & BÁO GIỚI ================= -->
 <section class="hp-section hp-reviews-section">
     <div class="hp-container">
@@ -382,7 +267,7 @@ $selectedCategorySlug = $selectedCategorySlug ?? null;
             <div class="hp-review-card">
                 <div class="hp-stars">★★★★★</div>
                 <blockquote class="hp-quote">
-                    "Dịch vụ setup tiệc kỷ niệm 10 năm ngày cưới của Foodies vượt xa kỳ vọng. Mọi chi tiết cắm hoa, âm nhạc đều hoàn hảo."
+                    "Bữa tối kỷ niệm 10 năm ngày cưới tại Foodies vượt xa kỳ vọng. Món ăn và dịch vụ đều hoàn hảo."
                 </blockquote>
                 <div class="hp-reviewer">
                     <div class="hp-avatar">TH</div>

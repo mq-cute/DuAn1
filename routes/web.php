@@ -97,10 +97,9 @@ return static function (): \App\Core\Router {
     $router->post('/admin/rooms', [TableAdminController::class, 'createRoom']);
     $router->post('/admin/rooms/{id}/edit', [TableAdminController::class, 'updateRoom']);
 
-    // Quản lý Combo, Setup & Vouchers
-    $router->get('/admin/combos', [PromotionAdminController::class, 'combos']);
+    // Quản lý Voucher
+    $router->get('/admin/vouchers', [PromotionAdminController::class, 'vouchers']);
     $router->post('/admin/vouchers', [PromotionAdminController::class, 'createVoucher']);
-    $router->get('/admin/setups', [PromotionAdminController::class, 'setups']);
 
     // Báo cáo & Doanh thu Admin
     $router->get('/admin/reports', [AdminDashboardController::class, 'reports']);

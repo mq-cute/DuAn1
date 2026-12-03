@@ -274,8 +274,7 @@ final class Invoice extends BaseModel
         $voucher = $this->orderVoucherSnapshot($order);
         $discount = Voucher::calculateDiscount($voucher, $subtotal);
         $tableFee = (float) ($order['table_fee'] ?? 0);
-        $setupFee = (float) ($order['setup_fee'] ?? 0);
-        $billableSubtotal = max(0.0, $subtotal + $tableFee + $setupFee - $discount);
+        $billableSubtotal = max(0.0, $subtotal + $tableFee - $discount);
 
         // Lấy cấu hình thuế và phí động từ RestaurantSetting
         $settingModel = new RestaurantSetting($this->db);
@@ -308,7 +307,6 @@ final class Invoice extends BaseModel
             'discount' => $discount,
             'voucherCode' => $voucher['code'] ?? null,
             'tableFee' => $tableFee,
-            'setupFee' => $setupFee,
             'serviceCharge' => $serviceCharge,
             'tax' => $tax,
             'grandTotal' => $grandTotal,
@@ -361,8 +359,7 @@ final class Invoice extends BaseModel
             $voucher = $this->orderVoucherSnapshot($order, true, $subtotal);
             $discount = Voucher::calculateDiscount($voucher, $subtotal);
             $tableFee = (float) ($order['table_fee'] ?? 0);
-            $setupFee = (float) ($order['setup_fee'] ?? 0);
-            $billableSubtotal = max(0.0, $subtotal + $tableFee + $setupFee - $discount);
+            $billableSubtotal = max(0.0, $subtotal + $tableFee - $discount);
 
             // Dynamic rates from settings
             $settingModel = new RestaurantSetting($this->db);

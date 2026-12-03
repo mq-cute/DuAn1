@@ -20,7 +20,6 @@ $lockedCount = (int)($counts['locked'] ?? 0);
 $allTables = $allTables ?? [];
 $areas = $areas ?? [];
 $tablesByArea = $tablesByArea ?? [];
-$setupRequests = $setupRequests ?? [];
 
 // Phân nhóm bàn theo tầng / khu vực
 $floor1Tables = [];
@@ -328,13 +327,6 @@ foreach ($allTables as $t) {
                                     <div class="flex justify-between text-amber-900">
                                         <span>Bàn Vuông Sang Trọng</span>
                                         <strong>4 Khách</strong>
-                                    </div>
-                                    <div class="text-[11px] text-amber-950 bg-white/80 p-2.5 rounded-xl border border-amber-200 space-y-1">
-                                        <div class="flex items-center justify-between font-bold text-amber-800">
-                                            <span>Kỷ niệm ngày cưới (Anh Quân)</span>
-                                            <span class="text-emerald-700">&bull; Đã setup</span>
-                                        </div>
-                                        <p class="text-amber-800/80 text-[10px]">Moet Champagne + Hoa hồng tươi Ecuador</p>
                                     </div>
                                 </div>
 
@@ -692,70 +684,7 @@ foreach ($allTables as $t) {
 
     </div>
 
-    <!-- Danh sách Yêu cầu Setup Độc bản hôm nay (Ảnh số 3 nửa dưới) -->
-    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-        <div class="flex items-center justify-between">
-            <div>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">MỤC IV.5 QUY TRÌNH VẬN HÀNH &bull; CA TỐI 18:00 - 22:30</span>
-                <h3 class="font-headline font-bold text-lg text-slate-900">
-                    Danh Sách Yêu Cầu Setup Độc Bản Hôm Nay
-                </h3>
-            </div>
-            <a href="/admin/setups" class="px-4 py-2 rounded-xl bg-admin-navy text-gold text-xs font-bold hover:bg-slate-800 transition flex items-center gap-1.5 shadow-sm">
-                <span class="material-symbols-outlined text-[16px]">celebration</span>
-                <span>Xem Tất Cả Setup</span>
-            </a>
-        </div>
-
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse">
-                <thead>
-                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px]">
-                        <th class="py-3 px-4">BÀN & VỊ TRÍ</th>
-                        <th class="py-3 px-4">GÓI SETUP & CHI TIẾT CHUẨN BỊ</th>
-                        <th class="py-3 px-4">PHÍ SETUP</th>
-                        <th class="py-3 px-4">TIẾN ĐỘ & TRẠNG THÁI</th>
-                        <th class="py-3 px-4 text-right">THAO TÁC</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    <?php if (empty($setupRequests)): ?>
-                        <tr>
-                            <td colspan="5" class="py-8 text-center text-slate-400">Hôm nay không có yêu cầu setup đặc biệt nào.</td>
-                        </tr>
-                    <?php else: ?>
-                        <?php foreach ($setupRequests as $sr): ?>
-                            <tr class="hover:bg-slate-50 transition">
-                                <td class="py-3.5 px-4 font-bold text-slate-900">
-                                    <span class="px-2 py-0.5 rounded bg-admin-navy text-gold font-mono mr-1.5"><?= View::escape($sr['table_code']) ?></span>
-                                    <span><?= View::escape($sr['table_name']) ?></span>
-                                    <span class="text-[11px] text-slate-400 block"><?= substr((string)$sr['booking_time'], 0, 5) ?> &bull; <?= View::escape($sr['customer_name']) ?></span>
-                                </td>
-                                <td class="py-3.5 px-4">
-                                    <strong class="text-slate-900 block"><?= View::escape($sr['combo_name'] ?? 'Setup theo yêu cầu riêng') ?></strong>
-                                    <p class="text-slate-500 text-[11px] max-w-md mt-0.5"><?= View::escape($sr['setup_details'] ?? $sr['notes'] ?? 'Setup nến, hoa tươi & bàn tiệc lãng mạn.') ?></p>
-                                </td>
-                                <td class="py-3.5 px-4 font-bold text-gold-dark">
-                                    <?= !empty($sr['combo_price']) ? View::currency((string)(int)$sr['combo_price']) : '450.000 ₫' ?>
-                                </td>
-                                <td class="py-3.5 px-4">
-                                    <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-bold border border-emerald-200">
-                                        &bull; Đã chuẩn bị xong
-                                    </span>
-                                </td>
-                                <td class="py-3.5 px-4 text-right">
-                                    <a href="/admin/bookings" class="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-semibold">Xem đơn</a>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
-
-<!-- ==================== MODALS QUẢN TRỊ BÀN & KHU VỰC ==================== -->
+    <!-- ==================== MODALS QUẢN TRỊ BÀN & KHU VỰC ==================== -->
 
 <!-- Modal 1: Thêm Bàn Ăn Mới -->
 <div id="addTableModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1137,7 +1066,7 @@ function selectAdminTable(table) {
 
     document.getElementById('panelStatusForm').action = '/admin/tables/' + table.id + '/status';
     
-    // Modal data setup
+    // Modal state
     document.getElementById('modalIsVip').checked = !!parseInt(table.is_vip);
     document.getElementById('modalTableFee').value = fee;
     document.getElementById('modalPrivileges').value = table.vip_privileges || '';

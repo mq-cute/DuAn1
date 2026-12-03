@@ -736,7 +736,7 @@ final class Order extends BaseModel
 
         // Chỉ voucher được nhân viên chọn tại hóa đơn mới được áp dụng.
         $ordStmt = $this->db->prepare(
-            'SELECT o.table_fee, o.setup_fee, o.discount, o.voucher_code,
+            'SELECT o.table_fee, o.discount, o.voucher_code,
                     v.discount_type, v.discount_value, v.min_order_amount, v.max_discount_amount
              FROM orders o
              LEFT JOIN vouchers v ON v.id = o.voucher_id
@@ -746,7 +746,6 @@ final class Order extends BaseModel
         $ordData = $ordStmt->fetch(PDO::FETCH_ASSOC);
 
         $tableFee = !empty($ordData['table_fee']) ? (float)$ordData['table_fee'] : 0.0;
-        $setupFee = !empty($ordData['setup_fee']) ? (float)$ordData['setup_fee'] : 0.0;
         $discount = !empty($ordData['discount']) ? (float)$ordData['discount'] : 0.0;
         if (!empty($ordData['voucher_code']) && !empty($ordData['discount_type'])) {
             $discount = Voucher::calculateDiscount([
@@ -761,7 +760,7 @@ final class Order extends BaseModel
         }
 
         // Tổng phụ thu + đồ ăn trước thuế & phí dịch vụ
-        $billableSubtotal = max(0.0, ($foodSubtotal + $tableFee + $setupFee) - $discount);
+        $billableSubtotal = max(0.0, ($foodSubtotal + $tableFee) - $discount);
 
         $pricing = $this->getPricingRates();
         $serviceCharge = round($billableSubtotal * $pricing['service_charge_rate']);

@@ -9,7 +9,6 @@ use App\Core\Controller;
 use App\Core\Csrf;
 use App\Core\Database;
 use App\Models\Booking;
-use App\Models\ComboSetup;
 use App\Models\Table;
 use Throwable;
 
@@ -29,19 +28,6 @@ final class TableAdminController extends Controller
         $allTables = $tableModel->allWithAreas();
         $rooms = $tableModel->allRooms();
 
-        // Lấy danh sách yêu cầu setup riêng từ các booking hôm nay
-        $setupStmt = $db->query(
-            "SELECT b.*, t.name as table_name, t.code as table_code, t.is_vip, t.table_fee, t.vip_privileges,
-                    c.name as combo_name, c.price as combo_price, c.includes as setup_details
-             FROM bookings b
-             JOIN restaurant_tables t ON t.id = b.table_id
-             LEFT JOIN combo_setups c ON c.id = b.combo_id
-             WHERE b.booking_date = CURDATE()
-               AND (b.combo_id IS NOT NULL OR b.notes LIKE '%setup%' OR t.is_vip = 1)
-             ORDER BY b.booking_time ASC"
-        );
-        $setupRequests = $setupStmt->fetchAll(\PDO::FETCH_ASSOC);
-
         $this->render('admin/tables/index', [
             'pageTitle' => 'Sơ đồ Bàn ăn & Quản lý Không gian — FOODIES Admin',
             'currentUser' => $currentUser,
@@ -52,7 +38,6 @@ final class TableAdminController extends Controller
             'allTables' => $allTables,
             'rooms' => $rooms,
             'selectedAreaId' => $selectedAreaId,
-            'setupRequests' => $setupRequests,
             'csrfToken' => Csrf::token(),
             'message' => is_string($_GET['message'] ?? null) ? $_GET['message'] : '',
         ], 200, 'layouts/admin');

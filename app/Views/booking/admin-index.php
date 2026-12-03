@@ -28,7 +28,7 @@ $messages = [
     'table-busy' => 'Bàn được chọn đang có khách sử dụng, không thể nhận lượt này.',
     'not-today' => 'Chỉ có thể nhận khách vào đúng ngày đặt bàn.',
     'invalid-transition' => 'Không thể chuyển đổi trạng thái theo quy trình hiện tại.',
-    'table-opened' => 'Đã mở bàn thành công từ đơn đặt trước! Đã tạo hóa đơn tạm kèm chi phí bàn & setup.',
+    'table-opened' => 'Đã mở bàn thành công từ đơn đặt trước! Đã tạo hóa đơn tạm kèm chi phí bàn.',
     'table-changed' => 'Đã chuyển đổi bàn mới cho khách thành công do sự cố/yêu cầu thay đổi.',
     'table-not-assigned' => 'Lượt đặt bàn này chưa được gán bàn cụ thể. Vui lòng xếp bàn trước khi nhận khách.',
     'cannot-open' => 'Không thể mở bàn lúc này. Vui lòng kiểm tra lại.',
@@ -89,7 +89,7 @@ foreach ($bookings as $b) {
     <?php endif; ?>
 
     <!-- 4 KPI Summary Strip (Theo mẫu ảnh) -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">KHÁCH ĐÃ XÁC NHẬN</span>
             <div class="flex items-baseline gap-2">
@@ -99,13 +99,7 @@ foreach ($bookings as $b) {
             <span class="text-slate-400 text-[11px] block">Tổng số lượt đặt cọc thành công</span>
         </div>
 
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">YÊU CẦU SETUP RIÊNG</span>
-            <div class="flex items-baseline gap-2">
-                <strong class="text-2xl font-headline font-bold text-slate-900">12 <span class="text-sm font-normal text-slate-400 font-body">/ 14 Bàn VIP</span></strong>
-            </div>
-            <span class="text-gold-dark text-[11px] font-semibold block">Hoa, Nến & Bánh Sinh Nhật Patisserie</span>
-        </div>
+
 
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">CỌC GIỮ CHỖ TỰ ĐỘNG</span>
@@ -201,7 +195,8 @@ foreach ($bookings as $b) {
                         <th class="py-3.5 px-4">Khách Hàng</th>
                         <th class="py-3.5 px-4">Thời Gian & Khách</th>
                         <th class="py-3.5 px-4">Bàn Gán</th>
-                        <th class="py-3.5 px-4">Pre-Order & Setup</th>
+                        <th class="py-3.5 px-4">Món Đặt Trước</th>
+
                         <th class="py-3.5 px-4">Cọc / Chi Phí Dự Tính</th>
                         <th class="py-3.5 px-4">Trạng Thái</th>
                         <th class="py-3.5 px-4 text-right">Thao Tác</th>
@@ -292,28 +287,15 @@ foreach ($bookings as $b) {
                                     </div>
                                 </td>
 
-                                <!-- Pre-Order & Setup -->
                                 <td class="py-4 px-4">
-                                    <div class="space-y-0.5 max-w-[180px]">
-                                        <?php if (!empty($b['preorders'])): ?>
-                                            <span class="font-bold text-slate-800 block text-[11px]">
-                                                <?= count($b['preorders']) ?> món đặt trước
-                                            </span>
-                                            <?php foreach (array_slice($b['preorders'], 0, 2) as $po): ?>
-                                                <span class="text-[10px] text-slate-500 block truncate">
-                                                    &bull; <?= (int)$po['quantity'] ?>x <?= View::escape($po['dish_name']) ?>
-                                                </span>
-                                            <?php endforeach; ?>
-                                        <?php else: ?>
-                                            <span class="text-slate-400 text-[11px]">Gọi món tại chỗ</span>
-                                        <?php endif; ?>
-                                        
-                                        <?php if (!empty($b['notes'])): ?>
-                                            <span class="text-[10px] text-amber-900 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 block truncate" title="<?= View::escape($b['notes']) ?>">
-                                                Setup: <?= View::escape($b['notes']) ?>
-                                            </span>
-                                        <?php endif; ?>
-                                    </div>
+                                    <?php if (!empty($b['preorders'])): ?>
+                                        <strong class="text-slate-800 block text-[11px]"><?= count($b['preorders']) ?> món đặt trước</strong>
+                                        <?php foreach (array_slice($b['preorders'], 0, 2) as $preorder): ?>
+                                            <span class="text-[10px] text-slate-500 block truncate">&bull; <?= (int) $preorder['quantity'] ?>x <?= View::escape($preorder['dish_name']) ?></span>
+                                        <?php endforeach; ?>
+                                    <?php else: ?>
+                                        <span class="text-slate-400 text-[11px]">Gọi món tại chỗ</span>
+                                    <?php endif; ?>
                                 </td>
 
                                 <!-- Cọc / Chi Phí Dự Tính -->

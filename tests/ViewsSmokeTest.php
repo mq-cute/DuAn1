@@ -482,7 +482,6 @@ $pages = [
             [
                 'id' => 1, 'customer_name' => 'Vũ Hoàng Quân <script>alert(1)</script>', 'customer_phone' => '0908921888',
                 'booking_time' => '19:00:00', 'booking_date' => date('Y-m-d'), 'number_of_guests' => 4,
-                'table_code' => 'VIP-02', 'table_name' => 'Phòng VIP', 'is_vip' => 1, 'combo_name' => 'Kỷ niệm ngày cưới',
             ]
         ],
         'floorData' => [
@@ -521,18 +520,11 @@ $pages = [
         'totalTables' => 1,
         'counts' => ['empty' => 1, 'reserved' => 0, 'in_use' => 0, 'cleaning' => 0, 'locked' => 0],
         'selectedAreaId' => null,
-        'setupRequests' => [],
         'csrfToken' => $token,
         'message' => '',
     ], 'layouts/admin'],
     ['admin/promotions/index', [
-        'pageTitle' => 'Combos and Vouchers',
         'currentUser' => ['id' => 1, 'name' => 'Admin', 'role' => 'admin'],
-        'combos' => [[
-            'id' => 1, 'name' => 'Combo Tiệc Sinh Nhật', 'price' => 1500000,
-            'target_occasion' => 'Sinh Nhật', 'description' => 'Setup trọn gói',
-            'includes' => 'Bánh kem & hoa',
-        ]],
         'vouchers' => [[
             'id' => 1, 'code' => 'VIP15', 'title' => 'Giảm 15%', 'discount_type' => 'percentage',
             'discount_value' => 15, 'min_order_amount' => 2000000, 'start_date' => date('Y-m-d'),
@@ -541,18 +533,6 @@ $pages = [
         'csrfToken' => $token,
         'message' => '',
         'error' => '',
-    ], 'layouts/admin'],
-    ['admin/setups/index', [
-        'pageTitle' => 'Setups Management',
-        'currentUser' => ['id' => 1, 'name' => 'Admin', 'role' => 'admin'],
-        'setups' => [[
-            'id' => 1, 'table_code' => 'VIP-01', 'table_name' => 'Bàn VIP', 'is_vip' => 1,
-            'customer_name' => 'Nguyễn Văn A', 'customer_phone' => '0901234567',
-            'booking_date' => date('Y-m-d'), 'booking_time' => '19:00:00', 'number_of_guests' => 4,
-            'combo_name' => 'Setup Kỷ Niệm', 'combo_price' => 850000, 'table_fee' => 500000,
-            'setup_details' => 'Nến & hoa', 'notes' => 'Yêu cầu lãng mạn',
-        ]],
-        'csrfToken' => $token,
     ], 'layouts/admin'],
     ['admin/reports/index', [
         'pageTitle' => 'Financial Reports',
