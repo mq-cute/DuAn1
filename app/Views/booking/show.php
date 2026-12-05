@@ -54,13 +54,26 @@ $messages = [
                     ))
                     : (string) ($booking['table_code'] ?? 'Chưa xếp');
                 $roomTypeLabel = ($booking['room_type'] ?? 'standard') === 'vip' ? 'Phòng VIP' : 'Phòng Thường';
-                $roomFeeValue = Booking::resolveRoomFee(
-                    (string) ($booking['room_type'] ?? 'standard'),
-                    $booking['room_booking_fee'] ?? null
+                $preorderSubtotal = 0.0;
+                foreach ($details ?? [] as $detail) {
+                    $preorderSubtotal += (float) $detail['unit_price'] * (int) $detail['quantity'];
+                }
+                $bookingFeeTotal = Booking::feeTotalFromEstimate(
+                    (float) ($booking['estimated_total'] ?? 0),
+                    $preorderSubtotal
                 );
+                if ($bookingFeeTotal === null) {
+                    $bookingFeeTotal = array_sum(array_map(
+                        static fn(array $table): float => (float) ($table['table_fee_snapshot'] ?? 0),
+                        $bookedTables
+                    ));
+                }
+                $bookingFeeLabel = ($booking['room_type'] ?? 'standard') === 'vip'
+                    ? 'Phí bàn & phòng VIP'
+                    : 'Phí bàn';
                 ?>
                 <div><dt>Phòng &amp; bàn</dt><dd><?= View::escape($booking['room_name'] ?? $booking['area_name'] ?? 'Chưa xếp') ?> (<?= View::escape($roomTypeLabel) ?>) · <?= View::escape($tableSummary) ?></dd></div>
-                <?php if ($roomFeeValue > 0): ?><div><dt>Phí phòng</dt><dd><?= View::currency((int) round($roomFeeValue)) ?></dd></div><?php endif; ?>
+                <?php if ($bookingFeeTotal > 0): ?><div><dt><?= View::escape($bookingFeeLabel) ?></dt><dd><?= View::currency((int) round($bookingFeeTotal)) ?></dd></div><?php endif; ?>
                 <?php if ((float) ($booking['estimated_total'] ?? 0) > 0): ?><div><dt>Tổng dự kiến</dt><dd><strong><?= View::currency($booking['estimated_total']) ?></strong></dd></div><?php endif; ?>
                 <?php if ((float) ($booking['deposit_amount'] ?? 0) > 0): ?><div><dt>Tiền đặt cọc</dt><dd><?= View::currency($booking['deposit_amount']) ?></dd></div><?php endif; ?>
                 <div><dt>Người đặt</dt><dd><?= View::escape($booking['customer_name']) ?></dd></div>
