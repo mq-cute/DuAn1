@@ -748,16 +748,26 @@ final class Invoice extends BaseModel
         }
 
         $statement = $this->db->prepare(
-            'SELECT r.room_type
+            'SELECT b.estimated_total,
+                    COALESCE(SUM(bd.unit_price * bd.quantity), 0) AS preorder_subtotal
              FROM bookings b
-             LEFT JOIN restaurant_tables t ON t.id = b.table_id
-             LEFT JOIN rooms r ON r.id = COALESCE(NULLIF(b.room_id, 0), t.room_id)
+             LEFT JOIN booking_details bd ON bd.booking_id = b.id
              WHERE b.id = :booking_id
-             LIMIT 1'
+             GROUP BY b.id'
         );
         $statement->execute(['booking_id' => (int) $order['booking_id']]);
+        $booking = $statement->fetch(PDO::FETCH_ASSOC);
+        if ($booking !== false) {
+            $estimatedFeeTotal = Booking::feeTotalFromEstimate(
+                (float) ($booking['estimated_total'] ?? 0),
+                (float) ($booking['preorder_subtotal'] ?? 0)
+            );
+            if ($estimatedFeeTotal !== null) {
+                return $estimatedFeeTotal;
+            }
+        }
 
-        return $statement->fetchColumn() === 'standard' ? 0.0 : $tableFee;
+        return $tableFee;
     }
 
     public function updateOrderVoucher(int $orderId, string $code): void

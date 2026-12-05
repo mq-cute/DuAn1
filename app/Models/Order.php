@@ -581,17 +581,15 @@ final class Order extends BaseModel
                     : 0.0;
             }
 
-            if ($roomType === 'vip') {
-                $snapshotStmt = $this->db->prepare(
-                    'SELECT COALESCE(SUM(table_fee_snapshot), 0)
-                     FROM booking_tables
-                     WHERE booking_id = :booking_id'
-                );
-                $snapshotStmt->execute(['booking_id' => $bookingId]);
-                $snapshotFee = (float) $snapshotStmt->fetchColumn();
-                if ($snapshotFee > 0) {
-                    $tableFee = $snapshotFee;
-                }
+            $snapshotStmt = $this->db->prepare(
+                'SELECT COALESCE(SUM(table_fee_snapshot), 0)
+                 FROM booking_tables
+                 WHERE booking_id = :booking_id'
+            );
+            $snapshotStmt->execute(['booking_id' => $bookingId]);
+            $snapshotFee = (float) $snapshotStmt->fetchColumn();
+            if ($snapshotFee > 0) {
+                $tableFee = $snapshotFee;
             }
 
             // Fetch pre-ordered dishes
@@ -609,6 +607,13 @@ final class Order extends BaseModel
             foreach ($preorders as $po) {
                 $unitPrice = (float) $po['unit_price'];
                 $subtotal += $unitPrice * (int) $po['quantity'];
+            }
+            $estimatedFeeTotal = Booking::feeTotalFromEstimate(
+                (float) ($booking['estimated_total'] ?? 0),
+                $subtotal
+            );
+            if ($estimatedFeeTotal !== null) {
+                $tableFee = $estimatedFeeTotal;
             }
 
             $discount = 0.0;

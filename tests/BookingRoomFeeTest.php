@@ -25,20 +25,27 @@ $assertions = [
     Booking::resolveRoomFee('vip', 375000) === 375000.0,
     Booking::resolveRoomFee('vip', 0) === 0.0,
     Booking::resolveRoomFee('vip') === 250000.0,
+    Booking::resolveTableFees([
+        ['table_fee' => 125000, 'is_vip' => 0],
+        ['table_fee' => 175000, 'is_vip' => 1],
+    ]) === [125000.0, 175000.0],
+    Booking::calculateDepositAmount(array_sum([125000.0, 175000.0]), 0, 100000) === 100000.0,
+    Booking::calculateDepositAmount(array_sum([125000.0, 175000.0]), 375000, 100000) === 193750.0,
+    Booking::feeTotalFromEstimate(775000, 100000) === 675000.0,
 ];
 
 foreach ($assertions as $index => $passed) {
     if (!$passed) {
-        throw new RuntimeException('Room fee rule assertion failed: ' . ($index + 1));
+        throw new RuntimeException('Booking pricing assertion failed: ' . ($index + 1));
     }
 }
 
 $input = [
     'booking_date' => date('Y-m-d', strtotime('+1 day')),
     'booking_time' => '18:30',
-    'number_of_guests' => 2,
-    'room_id' => 0,
-    'table_ids' => [],
+    'number_of_guests' => 3,
+    'room_id' => 2,
+    'table_ids' => [20, 21],
     'customer_name' => 'Khách kiểm thử',
     'customer_phone' => '0900000000',
     'notes' => '',
@@ -58,17 +65,26 @@ foreach ([
         'booking_fee' => $room['fee'],
         'area_name' => 'Khu vực',
         'room_description' => '',
-        'available_count' => 1,
-        'total_tables' => 1,
-        'available_capacity' => 4,
+        'available_count' => 2,
+        'total_tables' => 2,
+        'available_capacity' => 8,
         'is_sufficient' => true,
         'min_capacity' => 4,
         'max_capacity' => 4,
         'tables' => [[
-            'id' => $room['id'],
-            'code' => 'T' . $room['id'],
+            'id' => $room['id'] * 10,
+            'code' => 'T' . ($room['id'] * 10),
             'name' => 'Bàn ' . $room['id'],
             'capacity' => 4,
+            'table_fee_resolved' => $room['type'] === 'vip' ? 125000 : 100000,
+            'is_available' => true,
+            'unavailable_reason' => '',
+        ], [
+            'id' => ($room['id'] * 10) + 1,
+            'code' => 'T' . (($room['id'] * 10) + 1),
+            'name' => 'Bàn ghép ' . $room['id'],
+            'capacity' => 4,
+            'table_fee_resolved' => $room['type'] === 'vip' ? 175000 : 100000,
             'is_available' => true,
             'unavailable_reason' => '',
         ]],
@@ -78,7 +94,12 @@ foreach ([
 $data = [
     'rooms' => $rooms,
     'input' => $input,
-    'items' => [],
+    'items' => [[
+        'dish' => ['id' => 99, 'name' => 'Món kiểm thử', 'price' => 100000],
+        'quantity' => 1,
+        'is_orderable' => true,
+        'note' => '',
+    ]],
     'errors' => [],
     'hasMissingCartItems' => false,
     'csrfToken' => 'test-token',
@@ -100,5 +121,11 @@ if (!str_contains($html, 'data-room-fee="0"') || !str_contains($html, 'Miễn ph
 if (!str_contains($html, 'data-room-fee="375000"') || !str_contains($html, '375.000 ₫')) {
     throw new RuntimeException('Configured VIP room fee is not displayed in the booking UI.');
 }
+if (!str_contains($html, 'data-table-fee="125000"') || !str_contains($html, 'data-table-fee="175000"')) {
+    throw new RuntimeException('The resolved fee for each selectable table is not exposed to the booking UI.');
+}
+if (!str_contains($html, 'id="summary-estimated-total">775.000 ₫') || !str_contains($html, 'id="summary-deposit-amount">193.750 ₫')) {
+    throw new RuntimeException('The booking UI does not total selected table fees, VIP room fee, and preorder food correctly.');
+}
 
-echo "Booking room fee tests passed.\n";
+echo "Booking pricing tests passed.\n";

@@ -20,6 +20,17 @@ final class Booking extends BaseModel
         return $fee > 0 ? $fee : ($isVip ? 200000.0 : 100000.0);
     }
 
+    public static function resolveTableFees(array $tables): array
+    {
+        return array_map(
+            static fn(array $table): float => self::resolveTableFee(
+                $table['table_fee'] ?? 0,
+                !empty($table['is_vip'])
+            ),
+            $tables
+        );
+    }
+
     public static function resolveRoomFee(string $roomType, float|string|null $configuredFee = null): float
     {
         if ($roomType !== 'vip') {
@@ -27,6 +38,20 @@ final class Booking extends BaseModel
         }
 
         return $configuredFee === null ? 250000.0 : max(0.0, (float) $configuredFee);
+    }
+
+    public static function calculateDepositAmount(float $tableFeeTotal, float $roomFee, float $foodSubtotal): float
+    {
+        return round((max(0.0, $tableFeeTotal) + max(0.0, $roomFee) + max(0.0, $foodSubtotal)) * 0.25);
+    }
+
+    public static function feeTotalFromEstimate(float $estimatedTotal, float $foodSubtotal): ?float
+    {
+        if ($estimatedTotal <= 0 || $estimatedTotal < $foodSubtotal) {
+            return null;
+        }
+
+        return round($estimatedTotal - $foodSubtotal, 2);
     }
 
     public function availableTables(string $date, string $time, int $guestCount): array
@@ -414,11 +439,12 @@ final class Booking extends BaseModel
                     throw new DomainException('table_room_mismatch');
                 }
             }
-            // Phí phòng tính một lần theo lượt đặt; chỉ phòng VIP mới thu phí.
-            $tableFee = self::resolveRoomFee(
+            $roomFee = self::resolveRoomFee(
                 (string) ($tables[0]['room_type'] ?? 'standard'),
                 $tables[0]['room_booking_fee'] ?? 0
             );
+            $tableFees = self::resolveTableFees($tables);
+            $tableFeeTotal = array_sum($tableFees);
 
             $orderableDishes = $this->lockOrderableDishes(array_keys($cart));
             if (count($orderableDishes) !== count($cart)) {
@@ -429,9 +455,9 @@ final class Booking extends BaseModel
             foreach ($cart as $dishId => $quantity) {
                 $foodSubtotal += (float) $orderableDishes[(int) $dishId]['price'] * (int) $quantity;
             }
-            $estimatedTotal = $tableFee + $foodSubtotal;
+            $estimatedTotal = $tableFeeTotal + $roomFee + $foodSubtotal;
             $depositAmount = !empty($booking['pay_deposit'])
-                ? round($estimatedTotal * 0.25)
+                ? self::calculateDepositAmount($tableFeeTotal, $roomFee, $foodSubtotal)
                 : 0.0;
 
             $insertBooking = $this->db->prepare(
@@ -481,7 +507,7 @@ final class Booking extends BaseModel
                 $bookingTableStatement->execute([
                     'booking_id' => $bookingId,
                     'table_id' => (int) $table['id'],
-                    'table_fee_snapshot' => $index === 0 ? $tableFee : 0.0,
+                    'table_fee_snapshot' => $tableFees[$index] + ($index === 0 ? $roomFee : 0.0),
                 ]);
             }
 
@@ -1466,7 +1492,6 @@ final class Booking extends BaseModel
                 return ['order_id' => (int) $existingOrderId, 'table_id' => $tableId];
             }
 
-            // Keep the booked VIP rate, but never apply legacy standard-room snapshots.
             $feeStmt = $this->db->prepare(
                 'SELECT COALESCE(SUM(table_fee_snapshot), 0) FROM booking_tables WHERE booking_id = :bid'
             );
@@ -1486,17 +1511,9 @@ final class Booking extends BaseModel
                 $roomStmt->execute(['table_id' => $tableId]);
             }
             $roomRow = $roomStmt->fetch(\PDO::FETCH_ASSOC);
-            if ($roomRow !== false && $roomRow['room_type'] !== null) {
-                $roomType = (string) $roomRow['room_type'];
-                $configuredFee = $roomRow['booking_fee'] ?? null;
-                $tableFee = $roomType !== 'vip'
-                    ? 0.0
-                    : ($snapshotFee > 0
-                        ? $snapshotFee
-                        : self::resolveRoomFee($roomType, $configuredFee));
-            } else {
-                $tableFee = $snapshotFee > 0 ? $snapshotFee : $fallbackTableFee;
-            }
+            $fallbackRoomFee = $roomRow !== false
+                ? self::resolveRoomFee((string) ($roomRow['room_type'] ?? 'standard'), $roomRow['booking_fee'] ?? null)
+                : 0.0;
 
             $dStmt = $this->db->prepare(
                 'SELECT bd.*, d.name AS dish_name FROM booking_details bd
@@ -1510,6 +1527,12 @@ final class Booking extends BaseModel
             foreach ($items as $item) {
                 $foodTotal += (float) $item['unit_price'] * (int) $item['quantity'];
             }
+            $estimatedFeeTotal = self::feeTotalFromEstimate(
+                (float) ($booking['estimated_total'] ?? 0),
+                $foodTotal
+            );
+            $tableFee = $estimatedFeeTotal
+                ?? ($snapshotFee > 0 ? $snapshotFee : $fallbackTableFee + $fallbackRoomFee);
             $subtotal = $foodTotal + $tableFee;
             $discount = 0.0;
             $billableSubtotal = $subtotal;
