@@ -273,7 +273,7 @@ final class Invoice extends BaseModel
 
         $voucher = $this->orderVoucherSnapshot($order);
         $discount = Voucher::calculateDiscount($voucher, $subtotal);
-        $tableFee = (float) ($order['table_fee'] ?? 0);
+        $tableFee = $this->roomAwareTableFee($order);
         $billableSubtotal = max(0.0, $subtotal + $tableFee - $discount);
 
         // Lấy cấu hình thuế và phí động từ RestaurantSetting
@@ -358,7 +358,7 @@ final class Invoice extends BaseModel
 
             $voucher = $this->orderVoucherSnapshot($order, true, $subtotal);
             $discount = Voucher::calculateDiscount($voucher, $subtotal);
-            $tableFee = (float) ($order['table_fee'] ?? 0);
+            $tableFee = $this->roomAwareTableFee($order);
             $billableSubtotal = max(0.0, $subtotal + $tableFee - $discount);
 
             // Dynamic rates from settings
@@ -738,6 +738,26 @@ final class Invoice extends BaseModel
             $this->db->rollBack();
             throw $e;
         }
+    }
+
+    private function roomAwareTableFee(array $order): float
+    {
+        $tableFee = (float) ($order['table_fee'] ?? 0);
+        if (empty($order['booking_id'])) {
+            return $tableFee;
+        }
+
+        $statement = $this->db->prepare(
+            'SELECT r.room_type
+             FROM bookings b
+             LEFT JOIN restaurant_tables t ON t.id = b.table_id
+             LEFT JOIN rooms r ON r.id = COALESCE(NULLIF(b.room_id, 0), t.room_id)
+             WHERE b.id = :booking_id
+             LIMIT 1'
+        );
+        $statement->execute(['booking_id' => (int) $order['booking_id']]);
+
+        return $statement->fetchColumn() === 'standard' ? 0.0 : $tableFee;
     }
 
     public function updateOrderVoucher(int $orderId, string $code): void

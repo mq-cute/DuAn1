@@ -1,5 +1,6 @@
 ﻿<?php
 use App\Core\View;
+use App\Models\Booking;
 
 $rooms = $rooms ?? [];
 $input = $input ?? [];
@@ -89,7 +90,7 @@ foreach ($items as $item) {
                             $maxCap = (int) ($room['max_capacity'] ?? 0);
                             $roomType = (string) ($room['room_type'] ?? 'standard');
                             $roomTypeLabel = (string) ($room['room_type_label'] ?? ($roomType === 'vip' ? 'Phòng VIP' : 'Phòng Thường'));
-                            $roomFee = (float) ($room['booking_fee'] ?? ($roomType === 'vip' ? 250000 : 100000));
+                            $roomFee = Booking::resolveRoomFee($roomType, $room['booking_fee'] ?? null);
                             $capText = $minCap > 0
                                 ? ($minCap === $maxCap ? $minCap . ' chỗ/bàn' : $minCap . '–' . $maxCap . ' chỗ/bàn')
                                 : 'Chưa có bàn';
@@ -110,7 +111,7 @@ foreach ($items as $item) {
                                     <span class="room-availability-pill<?= !$isSufficient ? ' is-empty' : '' ?>">
                                         <?= $availCount ?> / <?= $totalTables ?> bàn còn trống
                                     </span>
-                                    <span class="room-fee-tag">Phí phòng: <strong><?= View::currency((int) round($roomFee)) ?></strong></span>
+                                    <span class="room-fee-tag"><?= $roomFee > 0 ? 'Phí phòng: ' : '' ?><strong><?= $roomFee > 0 ? View::currency((int) round($roomFee)) : 'Miễn phí' ?></strong></span>
                                 </div>
                                 <p class="room-capacity-warning" data-capacity-warning<?= $isSufficient ? ' hidden' : '' ?>>
                                     Phòng hiện chỉ còn trống tối đa <?= $availCapacity ?> chỗ, không đủ sức chứa cho nhóm hiện tại.
@@ -147,7 +148,7 @@ foreach ($items as $item) {
                         $roomId = (int) $room['room_id'];
                         $roomType = (string) ($room['room_type'] ?? 'standard');
                         $roomTypeLabel = (string) ($room['room_type_label'] ?? ($roomType === 'vip' ? 'Phòng VIP' : 'Phòng Thường'));
-                        $roomFee = (float) ($room['booking_fee'] ?? ($roomType === 'vip' ? 250000 : 100000));
+                        $roomFee = Booking::resolveRoomFee($roomType, $room['booking_fee'] ?? null);
                         ?>
                         <div class="available-table-grid"
                              data-room-panel="<?= $roomId ?>"
@@ -352,8 +353,9 @@ foreach ($items as $item) {
         const sumTotal = document.getElementById('summary-estimated-total');
         const sumDeposit = document.getElementById('summary-deposit-amount');
 
-        if (sumRoomType) sumRoomType.textContent = activeRoomFee > 0 ? activeRoomTypeLabel : 'Chưa chọn phòng';
-        if (sumRoomFee) sumRoomFee.textContent = formatVnd(activeRoomFee);
+        const hasSelectedRoom = Number(roomInput.value) > 0;
+        if (sumRoomType) sumRoomType.textContent = hasSelectedRoom ? activeRoomTypeLabel : 'Chưa chọn phòng';
+        if (sumRoomFee) sumRoomFee.textContent = hasSelectedRoom && activeRoomFee === 0 ? 'Miễn phí' : formatVnd(activeRoomFee);
         if (sumTotal) sumTotal.textContent = formatVnd(estimatedTotal);
         if (sumDeposit) sumDeposit.textContent = formatVnd(depositAmount);
     }
@@ -407,7 +409,9 @@ foreach ($items as $item) {
         if (listEl) listEl.textContent = labels.length > 0 ? labels.join(', ') : 'Chưa chọn bàn nào';
         if (ratioEl) ratioEl.textContent = capacity + ' / ' + guestCount + ' khách' + (hasEnoughCapacity && count > 0 ? ' — Đã đủ chỗ' : '');
         if (roomTypeEl) roomTypeEl.textContent = activeRoomTypeLabel;
-        if (feeEl) feeEl.textContent = formatVnd(activeRoomFee);
+        if (feeEl) feeEl.textContent = Number(roomInput.value) > 0 && activeRoomFee === 0
+            ? 'Miễn phí'
+            : formatVnd(activeRoomFee);
         if (hintEl) {
             if (count === 0 || missing > 0) {
                 hintEl.textContent = 'Vui lòng chọn thêm bàn (còn thiếu ' + missing + ' chỗ)';

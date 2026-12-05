@@ -84,8 +84,8 @@ if (!str_contains($output, 'Hàu tươi Gillardeau')) {
     throw new RuntimeException('Invoice items missing from customer invoice view.');
 }
 
-if (!str_contains($output, 'In Hóa Đơn / Tải PDF')) {
-    throw new RuntimeException('Print/PDF button missing from customer invoice view.');
+if (!str_contains($output, 'Xuất File PDF (Backend)') || !str_contains($output, 'In Nhanh')) {
+    throw new RuntimeException('PDF export or print action missing from customer invoice view.');
 }
 
 // Verify that admin refund/edit modals are NOT exposed to customer

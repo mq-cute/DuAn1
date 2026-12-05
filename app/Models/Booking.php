@@ -22,12 +22,11 @@ final class Booking extends BaseModel
 
     public static function resolveRoomFee(string $roomType, float|string|null $configuredFee = null): float
     {
-        $fee = (float) $configuredFee;
-        if ($fee > 0) {
-            return $fee;
+        if ($roomType !== 'vip') {
+            return 0.0;
         }
 
-        return $roomType === 'vip' ? 250000.0 : 100000.0;
+        return $configuredFee === null ? 250000.0 : max(0.0, (float) $configuredFee);
     }
 
     public function availableTables(string $date, string $time, int $guestCount): array
@@ -415,7 +414,7 @@ final class Booking extends BaseModel
                     throw new DomainException('table_room_mismatch');
                 }
             }
-            // Phí phòng tính 1 lần theo lượt đặt (Thường 100.000đ / VIP 250.000đ), không nhân theo số bàn ghép
+            // Phí phòng tính một lần theo lượt đặt; chỉ phòng VIP mới thu phí.
             $tableFee = self::resolveRoomFee(
                 (string) ($tables[0]['room_type'] ?? 'standard'),
                 $tables[0]['room_booking_fee'] ?? 0
@@ -633,7 +632,7 @@ final class Booking extends BaseModel
              FROM bookings b
              LEFT JOIN restaurant_tables t ON t.id = b.table_id
              LEFT JOIN dining_areas a ON a.id = b.area_id
-             LEFT JOIN rooms r ON r.id = b.room_id
+             LEFT JOIN rooms r ON r.id = COALESCE(NULLIF(b.room_id, 0), t.room_id)
              WHERE b.id = :id
              LIMIT 1'
         );
@@ -769,7 +768,7 @@ final class Booking extends BaseModel
              FROM bookings b
              LEFT JOIN restaurant_tables t ON t.id = b.table_id
              LEFT JOIN dining_areas a ON a.id = b.area_id
-             LEFT JOIN rooms r ON r.id = b.room_id
+             LEFT JOIN rooms r ON r.id = COALESCE(NULLIF(b.room_id, 0), t.room_id)
              WHERE b.id = :id AND b.user_id = :user_id
              LIMIT 1'
         );
@@ -1467,23 +1466,36 @@ final class Booking extends BaseModel
                 return ['order_id' => (int) $existingOrderId, 'table_id' => $tableId];
             }
 
-            // Đồng bộ phí phòng/bàn từ snapshot đã chốt khi đặt bàn (phòng tính 1 lần, không nhân số bàn ghép)
+            // Keep the booked VIP rate, but never apply legacy standard-room snapshots.
             $feeStmt = $this->db->prepare(
                 'SELECT COALESCE(SUM(table_fee_snapshot), 0) FROM booking_tables WHERE booking_id = :bid'
             );
             $feeStmt->execute(['bid' => $bookingId]);
             $snapshotFee = (float) $feeStmt->fetchColumn();
-            if ($snapshotFee > 0) {
-                $tableFee = $snapshotFee;
-            } elseif (!empty($booking['room_id'])) {
+            if (!empty($booking['room_id'])) {
                 $roomStmt = $this->db->prepare('SELECT room_type, booking_fee FROM rooms WHERE id = :id LIMIT 1');
                 $roomStmt->execute(['id' => (int) $booking['room_id']]);
-                $roomRow = $roomStmt->fetch(\PDO::FETCH_ASSOC);
-                $tableFee = $roomRow !== false
-                    ? self::resolveRoomFee((string) ($roomRow['room_type'] ?? 'standard'), $roomRow['booking_fee'] ?? 0)
-                    : $fallbackTableFee;
             } else {
-                $tableFee = $fallbackTableFee;
+                $roomStmt = $this->db->prepare(
+                    'SELECT r.room_type, r.booking_fee
+                     FROM restaurant_tables t
+                     LEFT JOIN rooms r ON r.id = t.room_id
+                     WHERE t.id = :table_id
+                     LIMIT 1'
+                );
+                $roomStmt->execute(['table_id' => $tableId]);
+            }
+            $roomRow = $roomStmt->fetch(\PDO::FETCH_ASSOC);
+            if ($roomRow !== false && $roomRow['room_type'] !== null) {
+                $roomType = (string) $roomRow['room_type'];
+                $configuredFee = $roomRow['booking_fee'] ?? null;
+                $tableFee = $roomType !== 'vip'
+                    ? 0.0
+                    : ($snapshotFee > 0
+                        ? $snapshotFee
+                        : self::resolveRoomFee($roomType, $configuredFee));
+            } else {
+                $tableFee = $snapshotFee > 0 ? $snapshotFee : $fallbackTableFee;
             }
 
             $dStmt = $this->db->prepare(
