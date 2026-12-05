@@ -1,5 +1,6 @@
 <?php
 use App\Core\View;
+use App\Models\Booking;
 
 $statusLabels = [
     'pending' => 'Chờ xác nhận',
@@ -53,10 +54,13 @@ $messages = [
                     ))
                     : (string) ($booking['table_code'] ?? 'Chưa xếp');
                 $roomTypeLabel = ($booking['room_type'] ?? 'standard') === 'vip' ? 'Phòng VIP' : 'Phòng Thường';
-                $roomFeeValue = (float) ($booking['room_booking_fee'] ?? (($booking['room_type'] ?? 'standard') === 'vip' ? 250000 : 100000));
+                $roomFeeValue = Booking::resolveRoomFee(
+                    (string) ($booking['room_type'] ?? 'standard'),
+                    $booking['room_booking_fee'] ?? null
+                );
                 ?>
                 <div><dt>Phòng &amp; bàn</dt><dd><?= View::escape($booking['room_name'] ?? $booking['area_name'] ?? 'Chưa xếp') ?> (<?= View::escape($roomTypeLabel) ?>) · <?= View::escape($tableSummary) ?></dd></div>
-                <div><dt>Phí phòng</dt><dd><?= View::currency((int) round($roomFeeValue)) ?></dd></div>
+                <?php if ($roomFeeValue > 0): ?><div><dt>Phí phòng</dt><dd><?= View::currency((int) round($roomFeeValue)) ?></dd></div><?php endif; ?>
                 <?php if ((float) ($booking['estimated_total'] ?? 0) > 0): ?><div><dt>Tổng dự kiến</dt><dd><strong><?= View::currency($booking['estimated_total']) ?></strong></dd></div><?php endif; ?>
                 <?php if ((float) ($booking['deposit_amount'] ?? 0) > 0): ?><div><dt>Tiền đặt cọc</dt><dd><?= View::currency($booking['deposit_amount']) ?></dd></div><?php endif; ?>
                 <div><dt>Người đặt</dt><dd><?= View::escape($booking['customer_name']) ?></dd></div>

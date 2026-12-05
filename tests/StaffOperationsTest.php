@@ -136,6 +136,15 @@ if (isset($dishes[2])) {
 
 // 4. Test Update Item Status (Cập nhật trạng thái phục vụ)
 $firstItem = $createdOrder['items'][0];
+$kitchenStarted = $orderModel->advanceKitchenItemStatus((int) $firstItem['id'], 'preparing', $staffId);
+if (empty($kitchenStarted['success'])) {
+    throw new RuntimeException('Failed to start preparing the order item.');
+}
+$kitchenFinished = $orderModel->advanceKitchenItemStatus((int) $firstItem['id'], 'ready', $staffId);
+if (empty($kitchenFinished['success'])) {
+    throw new RuntimeException('Failed to mark the order item ready.');
+}
+
 $successServed = $orderModel->updateOrderItemStatus((int) $firstItem['id'], 'served', $staffId);
 if (!$successServed) {
     throw new RuntimeException('Failed to update order item status to served.');

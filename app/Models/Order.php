@@ -560,6 +560,40 @@ final class Order extends BaseModel
                 throw new DomainException('Bàn xếp cho khách không tồn tại.');
             }
 
+            $roomId = (int) ($booking['room_id'] ?? 0);
+            if ($roomId < 1) {
+                $roomId = (int) ($table['room_id'] ?? 0);
+            }
+            $roomRow = false;
+            if ($roomId > 0) {
+                $roomStmt = $this->db->prepare('SELECT * FROM rooms WHERE id = :id LIMIT 1');
+                $roomStmt->execute(['id' => $roomId]);
+                $roomRow = $roomStmt->fetch(PDO::FETCH_ASSOC);
+            }
+
+            if ($roomRow !== false && array_key_exists('room_type', $roomRow)) {
+                $roomType = (string) $roomRow['room_type'];
+                $tableFee = Booking::resolveRoomFee($roomType, $roomRow['booking_fee'] ?? null);
+            } else {
+                $roomType = !empty($table['is_vip']) ? 'vip' : 'standard';
+                $tableFee = $roomType === 'vip'
+                    ? Booking::resolveTableFee($table['table_fee'] ?? 0, true)
+                    : 0.0;
+            }
+
+            if ($roomType === 'vip') {
+                $snapshotStmt = $this->db->prepare(
+                    'SELECT COALESCE(SUM(table_fee_snapshot), 0)
+                     FROM booking_tables
+                     WHERE booking_id = :booking_id'
+                );
+                $snapshotStmt->execute(['booking_id' => $bookingId]);
+                $snapshotFee = (float) $snapshotStmt->fetchColumn();
+                if ($snapshotFee > 0) {
+                    $tableFee = $snapshotFee;
+                }
+            }
+
             // Fetch pre-ordered dishes
             $dStmt = $this->db->prepare(
                 'SELECT bd.*, d.name AS dish_name, d.price AS current_price, d.is_available
@@ -578,7 +612,7 @@ final class Order extends BaseModel
             }
 
             $discount = 0.0;
-            $billableSubtotal = $subtotal;
+            $billableSubtotal = $subtotal + $tableFee;
 
             $pricing = $this->getPricingRates();
             $serviceCharge = round($billableSubtotal * $pricing['service_charge_rate']);
@@ -588,9 +622,9 @@ final class Order extends BaseModel
             // Create Order
             $orderStmt = $this->db->prepare(
                 'INSERT INTO orders (booking_id, table_id, created_by, customer_name, status, payment_status,
-                                     total_amount, discount, service_charge, tax, grand_total, notes)
+                                     total_amount, table_fee, discount, service_charge, tax, grand_total, notes)
                  VALUES (:booking_id, :table_id, :created_by, :customer_name, "confirmed", "unpaid",
-                         :total_amount, :discount, :service_charge, :tax, :grand_total, :notes)'
+                         :total_amount, :table_fee, :discount, :service_charge, :tax, :grand_total, :notes)'
             );
             $orderStmt->execute([
                 'booking_id' => $bookingId,
@@ -598,6 +632,7 @@ final class Order extends BaseModel
                 'created_by' => $staffUserId,
                 'customer_name' => $booking['customer_name'],
                 'total_amount' => $subtotal,
+                'table_fee' => $tableFee,
                 'discount' => $discount,
                 'service_charge' => $serviceCharge,
                 'tax' => $tax,
