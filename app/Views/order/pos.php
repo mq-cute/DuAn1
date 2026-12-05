@@ -32,6 +32,10 @@ $messages = [
     'status_updated' => 'Cập nhật trạng thái đơn hàng thành công.',
     'booking_seated' => 'Đã tiếp nhận khách vào bàn và chuyển món đặt trước đến bếp.',
 ];
+$posErrors = [
+    'item_not_ready' => 'Đang chờ bếp hoàn thành món. Chỉ món đã sẵn sàng mới được lên bàn.',
+    'update_failed' => 'Không thể cập nhật trạng thái món. Vui lòng tải lại POS và thử lại.',
+];
 $bookingConfirmations = is_array($bookingConfirmations ?? null) ? $bookingConfirmations : [];
 $activePrebill = is_array($activePrebill ?? null) ? $activePrebill : [];
 $formatCurrency = static fn (mixed $amount): string => View::currency(
@@ -100,7 +104,7 @@ $formatCurrency = static fn (mixed $amount): string => View::currency(
         <div class="p-4 rounded-2xl bg-red-50 text-red-950 border border-red-200 flex items-center justify-between">
             <div class="flex items-center space-x-2">
                 <span class="material-symbols-outlined text-[20px] text-error">error</span>
-                <span class="text-sm font-semibold"><?= View::escape(urldecode($error)) ?></span>
+                <span class="text-sm font-semibold"><?= View::escape($posErrors[$error] ?? urldecode($error)) ?></span>
             </div>
             <a href="/staff/pos<?= $selectedTableId ? '?table_id=' . $selectedTableId : '' ?>" class="text-xs font-bold underline">Đóng</a>
         </div>
@@ -310,7 +314,7 @@ $formatCurrency = static fn (mixed $amount): string => View::currency(
                         </div>
 
                         <!-- Active Table Item List (With Served Action Button) -->
-                        <div class="py-4 space-y-3">
+                        <div class="pos-order-items py-4 space-y-3" data-pos-order-id="<?= (int) $activeOrder['id'] ?>">
                             <div class="flex items-center justify-between text-xs font-bold text-outline px-1 uppercase tracking-wider">
                                 <span>DANH SÁCH MÓN ĂN &amp; ĐỒ UỐNG ĐANG GỌI (<?= count($activeOrder['items']) ?>)</span>
                                 <span>TRẠNG THÁI PHỤC VỤ</span>
@@ -322,7 +326,8 @@ $formatCurrency = static fn (mixed $amount): string => View::currency(
 
                             <?php foreach ($activeOrder['items'] as $item): ?>
                                 <?php $itConf = $itemStatusConfig[$item['status']] ?? $itemStatusConfig['pending']; ?>
-                                <div class="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-2xl bg-surface-container-low/50 border border-outline-variant/20 hover:border-outline-variant/40 transition gap-3">
+                                <?php $canServeItem = $item['status'] === 'ready'; ?>
+                                <div class="pos-order-item flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-2xl bg-surface-container-low/50 border border-outline-variant/20 hover:border-outline-variant/40 transition gap-3" data-pos-item-id="<?= (int) $item['id'] ?>" data-pos-item-status="<?= View::escape($item['status']) ?>">
                                     <div class="flex items-start space-x-3">
                                         <!-- Fast Checkbox / Button to mark as served -->
                                         <?php if ($item['status'] !== 'served' && $item['status'] !== 'cancelled'): ?>
@@ -330,7 +335,7 @@ $formatCurrency = static fn (mixed $amount): string => View::currency(
                                                 <input type="hidden" name="_csrf_token" value="<?= View::escape($csrfToken) ?>">
                                                 <input type="hidden" name="table_id" value="<?= (int) $selectedTable['id'] ?>">
                                                 <input type="hidden" name="status" value="served">
-                                                <button type="submit" title="Đánh dấu đã phục vụ lên bàn" class="w-6 h-6 rounded-md border-2 border-primary/60 hover:bg-primary/20 flex items-center justify-center text-primary transition">
+                                                <button type="submit" <?= $canServeItem ? '' : 'disabled' ?> title="<?= $canServeItem ? 'Đánh dấu đã phục vụ lên bàn' : 'Đang chờ bếp hoàn thành món' ?>" class="pos-serve-check w-6 h-6 rounded-md border-2 border-primary/60 hover:bg-primary/20 flex items-center justify-center text-primary transition">
                                                     <span class="material-symbols-outlined text-[16px]">done</span>
                                                 </button>
                                             </form>
@@ -359,10 +364,11 @@ $formatCurrency = static fn (mixed $amount): string => View::currency(
                                     <!-- Status Badge & Action -->
                                     <div class="flex items-center justify-between sm:justify-end space-x-3 text-right">
                                         <div>
-                                            <span class="inline-flex items-center text-xs px-2.5 py-0.5 rounded-full border <?= $itConf['class'] ?>">
-                                                <span class="w-1.5 h-1.5 rounded-full mr-1.5 <?= $itConf['dot'] ?>"></span>
-                                                <?= View::escape($itConf['label']) ?>
+                                            <span class="pos-item-status inline-flex items-center text-xs px-2.5 py-0.5 rounded-full border <?= $itConf['class'] ?>">
+                                                <span class="pos-item-status-dot w-1.5 h-1.5 rounded-full mr-1.5 <?= $itConf['dot'] ?>"></span>
+                                                <span class="pos-item-status-label"><?= View::escape($itConf['label']) ?></span>
                                             </span>
+                                            <div class="pos-item-kitchen-wait mt-1 text-[10px] font-medium text-amber-700" <?= !$canServeItem && !in_array($item['status'], ['served', 'cancelled'], true) ? '' : 'hidden' ?>>Đang chờ bếp hoàn thành món</div>
                                             <div class="text-xs font-bold text-on-surface mt-0.5">
                                                 <?= View::currency($item['subtotal']) ?>
                                             </div>
@@ -373,7 +379,7 @@ $formatCurrency = static fn (mixed $amount): string => View::currency(
                                                 <input type="hidden" name="_csrf_token" value="<?= View::escape($csrfToken) ?>">
                                                 <input type="hidden" name="table_id" value="<?= (int) $selectedTable['id'] ?>">
                                                 <input type="hidden" name="status" value="served">
-                                                <button type="submit" class="px-2.5 py-1 rounded-lg bg-secondary text-white text-xs font-bold hover:brightness-110 shadow-sm flex items-center gap-1">
+                                                <button type="submit" <?= $canServeItem ? '' : 'disabled' ?> title="<?= $canServeItem ? 'Lên bàn món đã sẵn sàng' : 'Đang chờ bếp hoàn thành món' ?>" class="pos-serve-button px-2.5 py-1 rounded-lg bg-secondary text-white text-xs font-bold hover:brightness-110 shadow-sm flex items-center gap-1">
                                                     <span class="material-symbols-outlined text-[14px]">room_service</span>
                                                     <span>Lên bàn</span>
                                                 </button>
@@ -683,6 +689,74 @@ $formatCurrency = static fn (mixed $amount): string => View::currency(
 </div>
 
 <script>
+    (function () {
+        const itemList = document.querySelector('.pos-order-items[data-pos-order-id]');
+        if (!itemList) return;
+
+        const orderId = itemList.dataset.posOrderId;
+        const statuses = <?= json_encode($itemStatusConfig, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+        const statusBaseClasses = 'inline-flex items-center text-xs px-2.5 py-0.5 rounded-full border';
+        let requestInProgress = false;
+        let intervalId = null;
+
+        async function syncPosItemStatuses() {
+            if (requestInProgress || document.visibilityState === 'hidden') return;
+            requestInProgress = true;
+            try {
+                const response = await fetch('/staff/api/ready-items?order_id=' + encodeURIComponent(orderId), {
+                    headers: { Accept: 'application/json' },
+                    cache: 'no-store'
+                });
+                if (!response.ok) return;
+                const data = await response.json();
+                if (!data || !data.success || !Array.isArray(data.items)) return;
+
+                data.items.forEach(function (item) {
+                    const row = itemList.querySelector('[data-pos-item-id="' + Number(item.item_id) + '"]');
+                    const config = statuses[item.status];
+                    if (!row || !config) return;
+
+                    row.dataset.posItemStatus = item.status;
+                    const badge = row.querySelector('.pos-item-status');
+                    const dot = row.querySelector('.pos-item-status-dot');
+                    const label = row.querySelector('.pos-item-status-label');
+                    if (badge && dot && label) {
+                        badge.className = statusBaseClasses + ' ' + config.class;
+                        dot.className = 'pos-item-status-dot w-1.5 h-1.5 rounded-full mr-1.5 ' + config.dot;
+                        label.textContent = config.label;
+                    }
+
+                    const canServe = item.status === 'ready';
+                    row.querySelectorAll('.pos-serve-button, .pos-serve-check').forEach(function (button) {
+                        button.disabled = !canServe;
+                        button.title = canServe ? 'Lên bàn món đã sẵn sàng' : 'Đang chờ bếp hoàn thành món';
+                    });
+                    const waitLabel = row.querySelector('.pos-item-kitchen-wait');
+                    if (waitLabel) waitLabel.hidden = canServe || item.status === 'served' || item.status === 'cancelled';
+                });
+            } catch (error) {
+                // A failed poll should not stop the next scheduled update.
+            } finally {
+                requestInProgress = false;
+            }
+        }
+
+        syncPosItemStatuses();
+        intervalId = window.setInterval(syncPosItemStatuses, 4000);
+        window.addEventListener('pagehide', function () {
+            if (intervalId !== null) {
+                window.clearInterval(intervalId);
+                intervalId = null;
+            }
+        });
+        window.addEventListener('pageshow', function () {
+            if (intervalId === null) {
+                syncPosItemStatuses();
+                intervalId = window.setInterval(syncPosItemStatuses, 4000);
+            }
+        });
+    })();
+
     function openBookingConfirmModal() {
         const modal = document.getElementById('bookingConfirmModal');
         modal.classList.remove('hidden');

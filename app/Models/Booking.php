@@ -548,7 +548,7 @@ final class Booking extends BaseModel
         return $this->allForCustomer($userId);
     }
 
-    public function allForStaff(?string $date = null, ?string $status = null): array
+    public function allForStaff(?string $date = null, ?string $status = null, ?string $search = null): array
     {
         $conditions = [];
         $parameters = [];
@@ -559,6 +559,37 @@ final class Booking extends BaseModel
         if ($status !== null) {
             $conditions[] = 'b.status = :status';
             $parameters['status'] = $status;
+        }
+        if ($search !== null && trim($search) !== '') {
+            $conditions[] = '(b.customer_name LIKE :search_name
+                OR b.customer_phone LIKE :search_phone
+                OR t.code LIKE :search_table_code
+                OR t.name LIKE :search_table_name
+                OR EXISTS (
+                    SELECT 1
+                    FROM booking_tables search_bt
+                    INNER JOIN restaurant_tables search_table ON search_table.id = search_bt.table_id
+                    WHERE search_bt.booking_id = b.id
+                      AND (search_table.code LIKE :search_assigned_code OR search_table.name LIKE :search_assigned_name)
+                )
+                OR EXISTS (
+                    SELECT 1
+                    FROM orders search_order
+                    INNER JOIN invoices search_invoice ON search_invoice.order_id = search_order.id
+                    WHERE search_order.booking_id = b.id
+                      AND search_invoice.invoice_number LIKE :search_invoice_number
+                ))';
+            // Prefix matching keeps customer indexes usable as the booking table grows.
+            $term = trim($search) . '%';
+            $parameters += [
+                'search_name' => $term,
+                'search_phone' => $term,
+                'search_table_code' => $term,
+                'search_table_name' => $term,
+                'search_assigned_code' => $term,
+                'search_assigned_name' => $term,
+                'search_invoice_number' => $term,
+            ];
         }
 
         $sql = 'SELECT b.id, b.user_id, b.customer_name, b.customer_phone, b.customer_email,

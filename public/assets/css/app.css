@@ -3101,3 +3101,28 @@ h1, h2 { font-family: "Playfair Display", Georgia, serif; font-weight: 500; }
 .tracker-serve-btn:hover {
     opacity: 0.9;
 }
+
+.pos-serve-button:disabled {
+    border-color: #d6d3d1;
+    background: #e7e5e4;
+    color: #78716c;
+    cursor: not-allowed;
+    filter: none;
+    opacity: 0.78;
+    box-shadow: none;
+}
+.pos-serve-button:disabled:hover {
+    background: #e7e5e4;
+    color: #78716c;
+    filter: none;
+}
+.pos-serve-check:disabled {
+    border-color: #c9c4c0;
+    background: #eeeae7;
+    color: #8a817b;
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+.pos-serve-check:disabled:hover {
+    background: #eeeae7;
+}

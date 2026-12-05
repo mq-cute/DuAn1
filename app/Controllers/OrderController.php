@@ -238,9 +238,19 @@ final class OrderController extends Controller
         $tableId = isset($_POST['table_id']) && is_numeric($_POST['table_id']) ? (int) $_POST['table_id'] : 0;
         $redirectTarget = isset($_POST['redirect']) && is_string($_POST['redirect']) ? trim($_POST['redirect']) : '';
 
+        // Kitchen is the only role allowed to move an item into a ready state.
+        if ($newStatus !== 'served') {
+            $this->redirect('/staff/pos?table_id=' . $tableId . '&error=update_failed');
+        }
+
         $db = Database::connection();
         $orderModel = new Order($db);
-        $success = $orderModel->updateOrderItemStatus($itemId, $newStatus, (int) $currentUser['id']);
+        try {
+            $success = $orderModel->updateOrderItemStatus($itemId, $newStatus, (int) $currentUser['id']);
+        } catch (DomainException $exception) {
+            $error = $exception->getMessage() === 'item_not_ready' ? 'item_not_ready' : 'update_failed';
+            $this->redirect('/staff/pos?table_id=' . $tableId . '&error=' . $error);
+        }
         $msg = $success ? 'item_updated' : 'update_failed';
 
         if ($redirectTarget !== '' && str_starts_with($redirectTarget, '/staff/') && !str_contains($redirectTarget, '//')) {

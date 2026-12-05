@@ -7,6 +7,7 @@ $allTables = $allTables ?? [];
 $bookings = $bookings ?? [];
 $date = $date ?? '';
 $status = $status ?? '';
+$search = $search ?? '';
 $message = $message ?? '';
 $csrfToken = $csrfToken ?? '';
 
@@ -155,7 +156,7 @@ foreach ($bookings as $b) {
                 <input type="hidden" name="status" value="<?= View::escape($status) ?>">
             <?php endif; ?>
             <div class="relative">
-                <input type="text" placeholder="Tìm theo Mã đặt (#FDS-...), Tên khách..." 
+                <input type="search" name="search" value="<?= View::escape($search) ?>" placeholder="Tên, điện thoại, bàn hoặc mã hóa đơn..." aria-label="Tìm khách theo tên, số điện thoại, bàn hoặc mã hóa đơn"
                        class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white text-xs">
                 <span class="material-symbols-outlined text-[18px] text-slate-400 absolute left-2.5 top-2">search</span>
             </div>
@@ -207,7 +208,7 @@ foreach ($bookings as $b) {
                         <tr>
                             <td colspan="8" class="py-12 text-center text-slate-400">
                                 <span class="material-symbols-outlined text-4xl block mb-2 text-slate-300">event_busy</span>
-                                <span class="font-semibold">Không có lượt đặt bàn nào theo điều kiện lọc.</span>
+                                <span class="font-semibold"><?= $search !== '' ? 'Không tìm thấy khách hàng hoặc đặt bàn phù hợp.' : 'Không có lượt đặt bàn nào theo điều kiện lọc.' ?></span>
                             </td>
                         </tr>
                     <?php else: ?>
