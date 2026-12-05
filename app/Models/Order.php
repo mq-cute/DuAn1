@@ -366,9 +366,8 @@ final class Order extends BaseModel
                 $this->db->prepare('UPDATE orders SET status = "confirmed" WHERE id = :id')->execute(['id' => $orderId]);
             }
 
-            // Ensure table is still serving
-            $this->db->prepare('UPDATE restaurant_tables SET status = "serving" WHERE id = :id')
-                ->execute(['id' => $order['table_id']]);
+            // Ensure all tables of the order/booking are still serving
+            $this->syncOrderTablesStatus((int) $order['table_id'], !empty($order['booking_id']) ? (int) $order['booking_id'] : null, 'serving');
 
             $this->db->commit();
         } catch (Throwable $e) {
@@ -473,13 +472,12 @@ final class Order extends BaseModel
         $upd = $this->db->prepare('UPDATE orders SET status = :status, updated_at = CURRENT_TIMESTAMP WHERE id = :id');
         $upd->execute(['status' => $newStatus, 'id' => $orderId]);
 
-        // Sync table status if order completed or cancelled
+        // Sync all tables linked to this order/booking if order completed or cancelled
+        $bookingId = !empty($order['booking_id']) ? (int) $order['booking_id'] : null;
         if ($newStatus === 'completed') {
-            $this->db->prepare('UPDATE restaurant_tables SET status = "cleaning", updated_at = CURRENT_TIMESTAMP WHERE id = :id')
-                ->execute(['id' => $order['table_id']]);
+            $this->syncOrderTablesStatus((int) $order['table_id'], $bookingId, 'cleaning');
         } elseif ($newStatus === 'cancelled') {
-            $this->db->prepare('UPDATE restaurant_tables SET status = "empty", updated_at = CURRENT_TIMESTAMP WHERE id = :id')
-                ->execute(['id' => $order['table_id']]);
+            $this->syncOrderTablesStatus((int) $order['table_id'], $bookingId, 'empty');
         }
 
         // Log history
@@ -655,9 +653,8 @@ final class Order extends BaseModel
                 'changed_by' => $staffUserId,
             ]);
 
-            // Update table status to serving
-            $this->db->prepare('UPDATE restaurant_tables SET status = "serving", updated_at = CURRENT_TIMESTAMP WHERE id = :id')
-                ->execute(['id' => $tableId]);
+            // Update all tables of booking/order to serving
+            $this->syncOrderTablesStatus($tableId, $bookingId, 'serving');
 
             $this->db->commit();
             return $orderId;
@@ -1208,5 +1205,23 @@ final class Order extends BaseModel
             'target_status' => $targetStatus,
             'updated_count' => $updatedCount,
         ];
+    }
+
+    private function syncOrderTablesStatus(int $primaryTableId, ?int $bookingId, string $status): void
+    {
+        $tableIds = [$primaryTableId];
+        if ($bookingId !== null && $bookingId > 0) {
+            $btStmt = $this->db->prepare('SELECT table_id FROM booking_tables WHERE booking_id = :bid');
+            $btStmt->execute(['bid' => $bookingId]);
+            foreach ($btStmt->fetchAll(PDO::FETCH_COLUMN) as $linkedTableId) {
+                $tableIds[] = (int) $linkedTableId;
+            }
+        }
+        $updStmt = $this->db->prepare(
+            'UPDATE restaurant_tables SET status = :status, updated_at = CURRENT_TIMESTAMP WHERE id = :id'
+        );
+        foreach (array_values(array_unique(array_filter($tableIds))) as $tid) {
+            $updStmt->execute(['status' => $status, 'id' => $tid]);
+        }
     }
 }

@@ -483,10 +483,21 @@ final class Invoice extends BaseModel
                 'note' => 'Xác nhận thanh toán (' . self::PAYMENT_METHODS[$method] . ') và hoàn tất đơn',
             ]);
 
-            // Update table status to cleaning
-            $this->db->prepare(
+            // Update all tables linked to this order/booking to cleaning
+            $tableIdsToClean = [(int) $order['table_id']];
+            if (!empty($order['booking_id'])) {
+                $btStmt = $this->db->prepare('SELECT table_id FROM booking_tables WHERE booking_id = :bid');
+                $btStmt->execute(['bid' => (int) $order['booking_id']]);
+                foreach ($btStmt->fetchAll(PDO::FETCH_COLUMN) as $linkedTableId) {
+                    $tableIdsToClean[] = (int) $linkedTableId;
+                }
+            }
+            $cleanTableStmt = $this->db->prepare(
                 'UPDATE restaurant_tables SET status = "cleaning", updated_at = CURRENT_TIMESTAMP WHERE id = :id'
-            )->execute(['id' => $order['table_id']]);
+            );
+            foreach (array_values(array_unique(array_filter($tableIdsToClean))) as $tid) {
+                $cleanTableStmt->execute(['id' => $tid]);
+            }
 
             // If there's an associated booking, complete it
             if (!empty($order['booking_id'])) {
