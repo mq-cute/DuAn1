@@ -10,10 +10,30 @@ use App\Core\Csrf;
 use App\Core\Database;
 use App\Models\Booking;
 use App\Models\Table;
+use DomainException;
 use Throwable;
 
 final class TableAdminController extends Controller
 {
+    public function details(string $id): void
+    {
+        $this->requireRole('admin');
+        $tableId = filter_var($id, FILTER_VALIDATE_INT);
+        $details = $tableId === false || $tableId < 1
+            ? null
+            : (new Table(Database::connection()))->adminDetails((int)$tableId);
+
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store, private');
+        if ($details === null) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Không tìm thấy bàn.'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        echo json_encode(['success' => true, 'data' => $details], JSON_UNESCAPED_UNICODE);
+    }
+
     public function index(): void
     {
         $currentUser = $this->requireRole('admin');
@@ -299,7 +319,7 @@ final class TableAdminController extends Controller
 
     public function updateStatus(string $id): void
     {
-        $this->requireRole('admin');
+        $user = $this->requireRole('admin');
         if (!$this->verifyCsrf()) {
             $this->redirect('/admin/tables?message=invalid_csrf');
         }
@@ -309,6 +329,29 @@ final class TableAdminController extends Controller
 
         $db = Database::connection();
         $tableModel = new Table($db);
+        $details = $tableModel->adminDetails($tableId);
+        if ($details === null) {
+            $this->redirect('/admin/tables?message=update_failed');
+        }
+
+        if ($newStatus === 'in_use') {
+            $booking = $details['booking'];
+            if ($booking === null || !in_array($booking['status'], ['pending', 'confirmed', 'waiting_pending', 'seated'], true)) {
+                $this->redirect('/admin/tables?message=checkin_required');
+            }
+            try {
+                $result = (new Booking($db))->checkinAndOpenTable((int)$booking['id'], (int)$user['id']);
+                $this->redirect('/staff/pos?table_id=' . $result['table_id'] . '&order_id=' . $result['order_id'] . '&message=booking_seated');
+            } catch (DomainException) {
+                $this->redirect('/admin/tables?message=update_failed');
+            }
+        }
+
+        if (in_array($newStatus, ['empty', 'cleaning', 'locked'], true)
+            && ($details['booking'] !== null || $details['order'] !== null)) {
+            $this->redirect('/admin/tables?message=table_has_active_booking_or_order');
+        }
+
         $success = $tableModel->updateStatus($tableId, $newStatus);
 
         $this->redirect('/admin/tables?message=' . ($success ? 'status_updated' : 'update_failed'));

@@ -50,6 +50,8 @@ foreach ($allTables as $t) {
                         case 'table_updated': echo 'Cập nhật thông tin bàn thành công.'; break;
                         case 'table_deleted': echo 'Đã xóa bàn thành công.'; break;
                         case 'table_in_use': echo 'Không thể xóa bàn đang có khách hoặc có lịch đặt trước!'; break;
+                        case 'table_has_active_booking_or_order': echo 'Bàn còn lượt đặt hoặc đơn hàng đang hoạt động; không thể đổi trạng thái thủ công.'; break;
+                        case 'checkin_required': echo 'Không có lượt đặt hợp lệ tại bàn này. Hãy tiếp nhận khách qua quy trình POS.'; break;
                         case 'table_code_exists': echo 'Mã bàn đã tồn tại, vui lòng chọn mã khác!'; break;
                         case 'area_created': echo 'Thêm khu vực mới thành công.'; break;
                         case 'area_updated': echo 'Cập nhật khu vực thành công.'; break;
@@ -71,15 +73,15 @@ foreach ($allTables as $t) {
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
             <div class="flex items-center gap-2 mb-1">
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-admin-navy text-gold border border-gold/30">
-                    <span>HỆ THỐNG ĐIỀU PHỐI KHÔNG GIAN THỰC THỜI</span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-admin-navy text-gold border border-gold/30">
+                    <span>TRẠNG THÁI TỪ DỮ LIỆU VẬN HÀNH</span>
                 </span>
             </div>
             <h1 class="text-2xl lg:text-3xl font-headline font-bold text-slate-900">
                 Sơ đồ Bàn ăn & Điều phối Không gian Thực tế
             </h1>
             <p class="text-xs text-slate-500 mt-0.5">
-                Mô phỏng mặt bằng trực quan theo tầng, kiểm soát trạng thái phục vụ và thao tác nhanh chóng, chính xác.
+                Sơ đồ theo trạng thái Database; chọn bàn để xem lượt đặt, nhóm bàn liên kết, khách hàng, đơn hàng và hóa đơn.
             </p>
         </div>
 
@@ -277,64 +279,31 @@ foreach ($allTables as $t) {
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <!-- Bàn VIP-01 (Đang phục vụ / Navy) -->
-                            <div class="table-card p-5 rounded-2xl border-2 transition-all cursor-pointer relative bg-admin-navy text-white border-admin-navy hover:shadow-lg"
-                                 onclick="selectAdminTableByCode('VIP-01')">
-                                <div class="flex items-start justify-between mb-2">
-                                    <div class="flex items-center gap-2">
-                                        <span class="material-symbols-outlined text-gold text-xl">stars</span>
-                                        <span class="font-headline font-bold text-lg text-gold">VIP-01</span>
-                                    </div>
-                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-gold text-admin-navy uppercase tracking-wider">
-                                        Đang phục vụ
-                                    </span>
-                                </div>
-
-                                <div class="space-y-1.5 text-xs">
-                                    <div class="flex justify-between text-slate-300">
-                                        <span>Bàn Tròn Lớn (Vòm Đông)</span>
-                                        <strong class="text-white">8 - 10 Khách</strong>
-                                    </div>
-                                    <div class="text-[11px] text-slate-300 bg-slate-800/80 p-2.5 rounded-xl border border-slate-700 space-y-1">
-                                        <div class="flex items-center justify-between font-bold text-gold">
-                                            <span>Đoàn Doanh nhân Tech Summit</span>
-                                            <span>Đã dùng: 55p</span>
+                            <?php foreach ($allTables as $t): ?>
+                                <?php if (!in_array($t['code'], ['VIP-01', 'VIP-02'], true)) continue; ?>
+                                <?php $st = $t['status']; $fee = (float)($t['table_fee'] ?? 0); ?>
+                                <div class="table-card p-5 rounded-2xl border-2 transition-all cursor-pointer relative bg-white text-slate-800 border-slate-200 hover:border-gold hover:shadow-lg"
+                                     onclick="selectAdminTable(<?= htmlspecialchars(json_encode($t), ENT_QUOTES, 'UTF-8') ?>)"
+                                     id="card-table-<?= (int)$t['id'] ?>">
+                                    <div class="flex items-start justify-between mb-2">
+                                        <div class="flex items-center gap-2">
+                                            <span class="material-symbols-outlined text-gold text-xl">stars</span>
+                                            <span class="font-headline font-bold text-lg text-slate-900"><?= View::escape($t['code']) ?></span>
                                         </div>
-                                        <p class="text-slate-400 text-[10px]">Menu Omakase 7 món &bull; Quản gia riêng phục vụ</p>
+                                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider <?= $statusConfig[$st]['badge'] ?? 'bg-slate-100 text-slate-700 border-slate-300' ?>">
+                                            <?= View::escape($statusConfig[$st]['label'] ?? $st) ?>
+                                        </span>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-3 text-xs">
+                                        <span class="font-semibold text-slate-700"><?= View::escape($t['name']) ?></span>
+                                        <strong class="whitespace-nowrap"><?= (int)$t['capacity'] ?> khách</strong>
+                                    </div>
+                                    <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                                        <span class="text-gold-dark font-bold">Phụ thu: <?= $fee > 0 ? View::currency((string)(int)$fee) : 'Miễn phí' ?></span>
+                                        <span class="text-slate-500 underline">Xem chi tiết &rarr;</span>
                                     </div>
                                 </div>
-
-                                <div class="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between text-[11px]">
-                                    <span class="text-gold font-bold">Phụ thu: 500.000 ₫</span>
-                                    <span class="text-slate-400 underline">Xem chi tiết &rarr;</span>
-                                </div>
-                            </div>
-
-                            <!-- Bàn VIP-02 (Đã đặt / Vàng Gold Nhạt) -->
-                            <div class="table-card p-5 rounded-2xl border-2 transition-all cursor-pointer relative bg-amber-50/90 text-amber-950 border-amber-300 hover:shadow-lg"
-                                 onclick="selectAdminTableByCode('VIP-02')">
-                                <div class="flex items-start justify-between mb-2">
-                                    <div class="flex items-center gap-2">
-                                        <span class="material-symbols-outlined text-amber-700 text-xl">event_seat</span>
-                                        <span class="font-headline font-bold text-lg text-amber-900">VIP-02</span>
-                                    </div>
-                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-900 uppercase tracking-wider">
-                                        Đã đặt 19:00
-                                    </span>
-                                </div>
-
-                                <div class="space-y-1.5 text-xs">
-                                    <div class="flex justify-between text-amber-900">
-                                        <span>Bàn Vuông Sang Trọng</span>
-                                        <strong>4 Khách</strong>
-                                    </div>
-                                </div>
-
-                                <div class="mt-3 pt-2.5 border-t border-amber-200 flex items-center justify-between text-[11px]">
-                                    <span class="text-gold-dark font-bold">Phụ thu: 500.000 ₫</span>
-                                    <span class="text-amber-800 underline">Xem chi tiết &rarr;</span>
-                                </div>
-                            </div>
+                            <?php endforeach; ?>
                         </div>
                     </div>
 
@@ -515,6 +484,20 @@ foreach ($allTables as $t) {
                         </p>
                     </div>
                 </div>
+
+                <section class="space-y-2 border-t border-slate-100 pt-3 text-xs" aria-live="polite">
+                    <h4 class="font-bold text-slate-800">Khách hàng & lượt vận hành</h4>
+                    <p id="panelLiveMessage" class="text-slate-500">Chọn một bàn để tải thông tin đặt bàn và sử dụng hiện tại.</p>
+                    <div id="panelBookingDetails" class="hidden space-y-1.5 rounded-xl bg-slate-50 p-3"></div>
+                    <div id="panelOrderDetails" class="hidden space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 p-3"></div>
+                    <div id="panelLinkedTables" class="hidden space-y-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <strong class="text-indigo-950">Các bàn thuộc cùng lượt đặt</strong>
+                            <span id="panelBookingGroup" class="rounded-full bg-indigo-200 px-2 py-0.5 font-bold text-indigo-900"></span>
+                        </div>
+                        <div id="panelLinkedTableList" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+                </section>
 
                 <!-- FORM CHUYỂN TRẠNG THÁI TỨC THÌ (Ảnh số 3) -->
                 <form id="panelStatusForm" action="/admin/tables/1/status" method="POST" class="space-y-3 pt-2 border-t border-slate-100">
@@ -985,6 +968,7 @@ foreach ($allTables as $t) {
 <!-- JAVASCRIPT ĐIỀU PHỐI GIAO DIỆN & TƯƠNG TÁC BÀN NHANH -->
 <script>
 let currentSelectedTable = null;
+let tableDetailsRequest = 0;
 const allTablesData = <?= json_encode($allTables) ?>;
 
 function switchViewMode(mode) {
@@ -1077,6 +1061,113 @@ function selectAdminTable(table) {
     const currentCard = document.getElementById('card-table-' + table.id);
     if (currentCard) {
         currentCard.classList.add('ring-4', 'ring-gold', 'shadow-lg');
+    }
+
+    loadAdminTableDetails(table);
+}
+
+async function loadAdminTableDetails(table) {
+    const requestId = ++tableDetailsRequest;
+    const message = document.getElementById('panelLiveMessage');
+    const bookingBox = document.getElementById('panelBookingDetails');
+    const orderBox = document.getElementById('panelOrderDetails');
+    const linkedBox = document.getElementById('panelLinkedTables');
+    bookingBox.classList.add('hidden');
+    orderBox.classList.add('hidden');
+    linkedBox.classList.add('hidden');
+    message.textContent = 'Đang tải dữ liệu vận hành mới nhất…';
+    try {
+        const response = await fetch('/admin/tables/' + encodeURIComponent(table.id) + '/details', {
+            headers: {'Accept': 'application/json'},
+            credentials: 'same-origin'
+        });
+        const payload = await response.json();
+        if (requestId !== tableDetailsRequest) return;
+        if (!response.ok || !payload.success) throw new Error(payload.message || 'Không thể tải thông tin bàn.');
+        const data = payload.data;
+        table.status = data.table.status;
+        const statusLabels = {
+            empty: ['BÀN TRỐNG', 'bg-emerald-50 text-emerald-800 border border-emerald-300'],
+            reserved: ['ĐÃ ĐẶT TRƯỚC', 'bg-amber-100 text-amber-900 border border-amber-300'],
+            in_use: ['ĐANG SỬ DỤNG', 'bg-admin-navy text-gold border border-gold/30'],
+            serving: ['ĐANG PHỤC VỤ', 'bg-admin-navy text-gold border border-gold/30'],
+            awaiting_payment: ['CHỜ THANH TOÁN', 'bg-orange-50 text-orange-900 border border-orange-300'],
+            cleaning: ['ĐANG DỌN DẸP', 'bg-slate-200 text-slate-700 border border-slate-300'],
+            locked: ['TẠM KHÓA', 'bg-rose-100 text-rose-800 border border-rose-300']
+        };
+        const [statusLabel, statusClass] = statusLabels[table.status] || [table.status, 'bg-slate-100 text-slate-700 border border-slate-300'];
+        const panelBadge = document.getElementById('panelTableBadge');
+        panelBadge.textContent = statusLabel;
+        panelBadge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ' + statusClass;
+        const booking = data.booking;
+        const order = data.order;
+        message.textContent = booking || order
+            ? 'Thông tin được lấy từ lượt đặt và đơn hàng đang hoạt động.'
+            : 'Bàn hiện chưa có khách và chưa có lượt đặt hợp lệ.';
+
+        if (booking) {
+            bookingBox.classList.remove('hidden');
+            bookingBox.replaceChildren();
+            const rows = [
+                ['Khách hàng', booking.customer_name || 'Khách vãng lai'],
+                ['Điện thoại', booking.customer_phone || 'Chưa cung cấp'],
+                ['Thời gian đặt', booking.created_at || '—'],
+                ['Dự kiến đến', (booking.booking_date || '') + ' ' + (booking.booking_time || '')],
+                ['Số khách', String(booking.number_of_guests || 0)],
+                ['Trạng thái lượt đặt', booking.status || '—'],
+                ['Nhân viên tiếp nhận', booking.staff_name || (order && order.staff_name) || 'Chưa ghi nhận']
+            ];
+            if (booking.booking_room_name) rows.splice(4, 0, ['Phòng', booking.booking_room_name]);
+            rows.forEach(([label, value]) => {
+                const row = document.createElement('p');
+                const title = document.createElement('strong');
+                title.textContent = label + ': ';
+                row.append(title, document.createTextNode(value));
+                bookingBox.append(row);
+            });
+            const groupedTables = booking.tables || [];
+            if (groupedTables.length > 1) {
+                linkedBox.classList.remove('hidden');
+                document.getElementById('panelBookingGroup').textContent = 'Đặt #' + booking.id;
+                const list = document.getElementById('panelLinkedTableList');
+                list.replaceChildren();
+                groupedTables.forEach(linkedTable => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'rounded-lg border px-2.5 py-1.5 font-bold ' +
+                        (Number(linkedTable.id) === Number(table.id)
+                            ? 'border-indigo-600 bg-indigo-700 text-white'
+                            : 'border-indigo-200 bg-white text-indigo-900 hover:bg-indigo-100');
+                    button.textContent = linkedTable.code + ' · ' + linkedTable.name;
+                    button.setAttribute('aria-current', Number(linkedTable.id) === Number(table.id) ? 'true' : 'false');
+                    button.addEventListener('click', () => {
+                        const linked = allTablesData.find(item => Number(item.id) === Number(linkedTable.id));
+                        if (linked) selectAdminTable(linked);
+                    });
+                    list.append(button);
+                });
+            }
+        }
+        if (order) {
+            orderBox.classList.remove('hidden');
+            orderBox.replaceChildren();
+            const rows = [
+                ['Đơn hàng', '#' + order.id + ' · ' + (order.status || '')],
+                ['Thanh toán', order.payment_status || '—'],
+                ['Tổng đơn', new Intl.NumberFormat('vi-VN').format(Number(order.grand_total || 0)) + ' ₫'],
+                ['Nhân viên tạo đơn', order.staff_name || 'Chưa ghi nhận']
+            ];
+            if (order.invoice_number) rows.push(['Hóa đơn', order.invoice_number + ' · ' + (order.invoice_status || '')]);
+            rows.forEach(([label, value]) => {
+                const row = document.createElement('p');
+                const title = document.createElement('strong');
+                title.textContent = label + ': ';
+                row.append(title, document.createTextNode(value));
+                orderBox.append(row);
+            });
+        }
+    } catch (error) {
+        if (requestId === tableDetailsRequest) message.textContent = error.message || 'Không thể tải thông tin bàn.';
     }
 }
 
