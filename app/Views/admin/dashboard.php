@@ -2,13 +2,13 @@
 use App\Core\View;
 
 $activeTables = (int)($tableStats['active'] ?? 0);
-$totalTables = (int)($tableStats['total'] ?? 24);
+$totalTables = (int)($tableStats['total'] ?? 0);
 $occupancyRate = $totalTables > 0 ? round(($activeTables / $totalTables) * 100, 1) : 0;
-$growthPercent = (float)($growthPercent ?? 18.4);
-$todayRevenue = (float)($todayRevenue ?? 128450000);
-$todayBookingsCount = (int)($todayBookingsCount ?? 56);
-$dishesDoneCount = (int)($dishesDoneCount ?? 142);
-$orderRatioData = $orderRatioData ?? ['completed' => 48];
+$growthPercent = (float)($growthPercent ?? 0);
+$todayRevenue = (float)($todayRevenue ?? 0);
+$todayBookingsCount = (int)($todayBookingsCount ?? 0);
+$dishesDoneCount = (int)($dishesDoneCount ?? 0);
+$orderRatioData = $orderRatioData ?? [];
 ?>
 
 <div class="space-y-6">
@@ -18,7 +18,7 @@ $orderRatioData = $orderRatioData ?? ['completed' => 48];
             <div class="flex items-center gap-2 mb-1">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/10 text-amber-800 border border-amber-300">
                     <span class="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse"></span>
-                    <span>LIVE SERVICE CONTROL</span>
+                    <span>TỔNG QUAN VẬN HÀNH</span>
                 </span>
                 <span class="text-xs text-slate-400">&bull; Hệ thống FDS-HQ</span>
             </div>
@@ -216,9 +216,9 @@ $orderRatioData = $orderRatioData ?? ['completed' => 48];
 
                                 <div class="text-center">
                                     <span class="px-2.5 py-1 rounded-lg font-mono font-bold text-xs bg-slate-100 text-slate-800 block">
-                                        <?= View::escape($bk['table_code'] ?? 'Chưa gán') ?>
+                                        <?= View::escape($bk['assigned_table_codes'] ?? $bk['table_code'] ?? 'Chưa gán') ?>
                                     </span>
-                                    <span class="text-[10px] text-slate-400"><?= View::escape($bk['table_name'] ?? '') ?></span>
+                                    <span class="text-[10px] text-slate-400"><?= (int)$bk['number_of_guests'] ?> khách · <?= View::escape($bk['table_name'] ?? '') ?></span>
                                 </div>
 
                                 <div class="text-right">

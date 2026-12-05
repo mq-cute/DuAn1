@@ -84,7 +84,14 @@ final class AdminDashboardController extends Controller
 
         // Đơn đặt bàn sắp tới trong ngày
         $upcomingStmt = $db->prepare(
-            "SELECT b.*, t.name as table_name, t.code as table_code, t.is_vip
+            "SELECT b.*, t.name as table_name, t.code as table_code, t.is_vip,
+                    COALESCE(
+                        (SELECT GROUP_CONCAT(assigned.code ORDER BY assigned.code SEPARATOR ', ')
+                         FROM booking_tables bt
+                         INNER JOIN restaurant_tables assigned ON assigned.id = bt.table_id
+                         WHERE bt.booking_id = b.id),
+                        t.code
+                    ) AS assigned_table_codes
              FROM bookings b 
              LEFT JOIN restaurant_tables t ON t.id = b.table_id 
              WHERE b.booking_date = :today 

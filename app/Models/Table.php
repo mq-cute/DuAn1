@@ -308,6 +308,114 @@ final class Table extends BaseModel
         return $row === false ? null : $row;
     }
 
+    /** Return the live booking/order context for one table, following booking_tables. */
+    public function adminDetails(int $tableId): ?array
+    {
+        $table = $this->findById($tableId);
+        if ($table === null) {
+            return null;
+        }
+
+        $table['room_name'] = null;
+        if (!empty($table['room_id'])) {
+            $roomStmt = $this->db->prepare('SELECT name FROM rooms WHERE id = :id LIMIT 1');
+            $roomStmt->execute(['id' => (int)$table['room_id']]);
+            $table['room_name'] = $roomStmt->fetchColumn() ?: null;
+        }
+
+        $bookingStmt = $this->db->prepare(
+            "SELECT b.id, b.user_id, b.customer_name, b.customer_phone, b.customer_email,
+                    b.booking_date, b.booking_time, b.number_of_guests, b.status,
+                    b.created_at, b.actual_arrival_at, b.room_id, r.name AS booking_room_name,
+                    (SELECT u.name FROM booking_status_histories h
+                     LEFT JOIN users u ON u.id = h.changed_by
+                     WHERE h.booking_id = b.id AND h.new_status = 'seated'
+                     ORDER BY h.created_at DESC, h.id DESC LIMIT 1) AS staff_name
+             FROM bookings b
+             LEFT JOIN booking_tables bt ON bt.booking_id = b.id
+             LEFT JOIN rooms r ON r.id = b.room_id
+             WHERE (b.table_id = :primary_table OR bt.table_id = :linked_table)
+               AND b.status IN ('pending', 'confirmed', 'seated', 'waiting_pending')
+               AND (b.booking_date >= CURRENT_DATE OR b.status = 'seated')
+             ORDER BY CASE b.status WHEN 'seated' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END,
+                      b.booking_date, b.booking_time, b.id DESC
+             LIMIT 1"
+        );
+        $bookingStmt->execute(['primary_table' => $tableId, 'linked_table' => $tableId]);
+        $booking = $bookingStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        if ($booking !== null) {
+            $booking['id'] = (int)$booking['id'];
+            $booking['tables'] = $this->tablesForBooking($booking['id']);
+        }
+
+        $orderStmt = $this->db->prepare(
+            "SELECT o.id, o.booking_id, o.customer_name, o.status, o.payment_status,
+                    o.grand_total, o.created_at, o.created_by,
+                    u.name AS staff_name, i.id AS invoice_id, i.invoice_number,
+                    i.status AS invoice_status, i.total AS invoice_total, i.issued_at
+             FROM orders o
+             LEFT JOIN booking_tables bt ON bt.booking_id = o.booking_id AND bt.table_id = :linked_table
+             LEFT JOIN users u ON u.id = o.created_by
+             LEFT JOIN invoices i ON i.order_id = o.id
+             WHERE (o.table_id = :primary_table OR bt.table_id IS NOT NULL)
+               AND o.status NOT IN ('completed', 'cancelled')
+             ORDER BY o.id DESC LIMIT 1"
+        );
+        $orderStmt->execute(['primary_table' => $tableId, 'linked_table' => $tableId]);
+        $order = $orderStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        if ($order !== null) {
+            $order['id'] = (int)$order['id'];
+            $order['booking_id'] = $order['booking_id'] === null ? null : (int)$order['booking_id'];
+            $order['tables'] = $order['booking_id'] === null ? [] : $this->tablesForBooking($order['booking_id']);
+        }
+
+        return ['table' => $table, 'booking' => $booking, 'order' => $order];
+    }
+
+    private function tablesForBooking(int $bookingId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT t.id, t.code, t.name, t.status, a.name AS area_name
+             FROM booking_tables bt
+             INNER JOIN restaurant_tables t ON t.id = bt.table_id
+             LEFT JOIN dining_areas a ON a.id = t.area_id
+             WHERE bt.booking_id = :booking_id
+             ORDER BY t.code'
+        );
+        $stmt->execute(['booking_id' => $bookingId]);
+        $tables = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // Preserve compatibility with bookings created before booking_tables existed.
+        if ($tables === []) {
+            $stmt = $this->db->prepare(
+                'SELECT t.id, t.code, t.name, t.status, a.name AS area_name
+                 FROM bookings b
+                 INNER JOIN restaurant_tables t ON t.id = b.table_id
+                 LEFT JOIN dining_areas a ON a.id = t.area_id WHERE b.id = :booking_id'
+            );
+            $stmt->execute(['booking_id' => $bookingId]);
+            $tables = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } else {
+            $stmt = $this->db->prepare(
+                'SELECT t.id, t.code, t.name, t.status, a.name AS area_name
+                 FROM bookings b
+                 INNER JOIN restaurant_tables t ON t.id = b.table_id
+                 LEFT JOIN dining_areas a ON a.id = t.area_id WHERE b.id = :booking_id'
+            );
+            $stmt->execute(['booking_id' => $bookingId]);
+            $primaryTable = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($primaryTable !== false) {
+                $knownIds = array_map(static fn(array $table): int => (int)$table['id'], $tables);
+                if (!in_array((int)$primaryTable['id'], $knownIds, true)) {
+                    $tables[] = $primaryTable;
+                    usort($tables, static fn(array $left, array $right): int => strcmp((string)$left['code'], (string)$right['code']));
+                }
+            }
+        }
+
+        return $tables;
+    }
+
     public function updateStatus(int $tableId, string $status): bool
     {
         if (!array_key_exists($status, self::VALID_STATUSES)) {
@@ -333,17 +441,24 @@ final class Table extends BaseModel
 
         // Fetch active order information for non-empty tables
         $activeOrdersStmt = $this->db->query(
-            "SELECT o.id AS order_id, o.table_id, o.customer_name, o.grand_total, o.created_at, o.status AS order_status
+            "SELECT o.id AS order_id, o.booking_id, o.table_id, o.customer_name, o.grand_total, o.created_at, o.status AS order_status,
+                    bt.table_id AS linked_table_id
              FROM orders o
+             LEFT JOIN booking_tables bt ON bt.booking_id = o.booking_id
              WHERE o.status NOT IN ('completed', 'cancelled')
                AND o.payment_status IN ('unpaid', 'pending_verification')
-             ORDER BY o.id DESC"
+             ORDER BY o.id DESC, bt.table_id ASC"
         );
         $activeOrders = [];
         foreach ($activeOrdersStmt->fetchAll(PDO::FETCH_ASSOC) as $order) {
-            $tId = (int) $order['table_id'];
-            if (!isset($activeOrders[$tId])) {
-                $activeOrders[$tId] = $order;
+            $tableIds = [(int)$order['table_id']];
+            if (!empty($order['linked_table_id'])) {
+                $tableIds[] = (int)$order['linked_table_id'];
+            }
+            foreach (array_unique($tableIds) as $tId) {
+                if (!isset($activeOrders[$tId])) {
+                    $activeOrders[$tId] = $order;
+                }
             }
         }
 
