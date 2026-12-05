@@ -142,6 +142,24 @@ final class KitchenController extends Controller
         $currentUser = $this->requireRole('staff', 'kitchen');
         $db = Database::connection();
 
+        $orderId = isset($_GET['order_id']) && is_numeric($_GET['order_id']) ? (int) $_GET['order_id'] : 0;
+        if ($orderId > 0) {
+            $stmt = $db->prepare(
+                'SELECT oi.id AS item_id, oi.status
+                 FROM order_items oi
+                 INNER JOIN orders o ON o.id = oi.order_id
+                 WHERE oi.order_id = :order_id
+                   AND o.status NOT IN ("completed", "cancelled")
+                 ORDER BY oi.id ASC'
+            );
+            $stmt->execute(['order_id' => $orderId]);
+            $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['success' => true, 'items' => $items], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
         $stmt = $db->query(
             'SELECT oi.id AS item_id, oi.dish_name, oi.quantity, oi.updated_at,
                     o.id AS order_id, t.code AS table_code, t.name AS table_name

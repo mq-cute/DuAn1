@@ -354,9 +354,7 @@ $error = $error ?? '';
                                                     <span>Món xong</span>
                                                 </button>
                                             <?php elseif ($st === 'ready'): ?>
-                                                <button type="button" onclick="updateItemStatusAjax(<?= (int) $item['item_id'] ?>, 'served')" class="px-2.5 py-1 rounded-lg border border-emerald-300 text-emerald-800 bg-emerald-50 text-[11px] font-semibold hover:bg-emerald-100 transition" title="Xác nhận đã mang lên bàn">
-                                                    Đã lên bàn
-                                                </button>
+                                                <span class="px-2.5 py-1 rounded-lg border border-emerald-300 text-emerald-800 bg-emerald-50 text-[11px] font-semibold" role="status">Chờ nhân viên phục vụ</span>
                                             <?php endif; ?>
                                         </div>
                                     </div>

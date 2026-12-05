@@ -42,10 +42,12 @@ final class BookingAdminController extends Controller
         if ($status !== '' && !in_array($status, self::STATUSES, true)) {
             $status = '';
         }
+        $search = mb_substr(trim($this->queryString('search')), 0, 100);
 
         $bookings = $model->allForStaff(
             $date === '' ? null : $date,
-            $status === '' ? null : $status
+            $status === '' ? null : $status,
+            $search === '' ? null : $search
         );
         $preorders = [];
         foreach ($model->preordersForBookings(array_column($bookings, 'id')) as $preorder) {
@@ -88,6 +90,7 @@ final class BookingAdminController extends Controller
             'areas' => $areas,
             'date' => $date,
             'status' => $status,
+            'search' => $search,
             'statuses' => self::STATUSES,
             'csrfToken' => Csrf::token(),
             'message' => $this->queryString('message'),

@@ -393,6 +393,10 @@ final class Order extends BaseModel
                 return false;
             }
 
+            if ($newStatus === 'served' && $item['status'] !== 'ready') {
+                throw new DomainException('item_not_ready');
+            }
+
             $orderId = (int) $item['order_id'];
 
             // Update item status
@@ -433,6 +437,11 @@ final class Order extends BaseModel
 
             $this->db->commit();
             return true;
+        } catch (DomainException $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
         } catch (Throwable $e) {
             $this->db->rollBack();
             return false;
@@ -1128,6 +1137,15 @@ final class Order extends BaseModel
             $targetStatus = $nextMap[$currentStatus] ?? 'ready';
         }
 
+        $allowedKitchenTransitions = [
+            'pending' => ['confirmed', 'preparing'],
+            'confirmed' => ['preparing'],
+            'preparing' => ['ready'],
+        ];
+        if (!in_array($targetStatus, $allowedKitchenTransitions[$currentStatus] ?? [], true)) {
+            return ['success' => false, 'error' => 'Trạng thái món đã thay đổi hoặc không đúng bước xử lý.'];
+        }
+
         $success = $this->updateOrderItemStatus($itemId, $targetStatus, $changedBy);
         if (!$success) {
             return ['success' => false, 'error' => 'Không thể cập nhật trạng thái món.'];
@@ -1186,9 +1204,12 @@ final class Order extends BaseModel
 
     public function advanceKitchenTicketStatus(int $orderId, string $targetStatus, ?int $changedBy = null): array
     {
+        if (!in_array($targetStatus, ['preparing', 'ready'], true)) {
+            return ['success' => false, 'error' => 'Trạng thái phiếu bếp không hợp lệ.'];
+        }
         $stmt = $this->db->prepare(
             'SELECT id, status FROM order_items
-             WHERE order_id = :order_id AND status NOT IN ("served", "cancelled")'
+             WHERE order_id = :order_id AND status IN (' . ($targetStatus === 'preparing' ? '"pending", "confirmed"' : '"preparing"') . ')'
         );
         $stmt->execute(['order_id' => $orderId]);
         $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -1203,7 +1224,7 @@ final class Order extends BaseModel
         }
 
         return [
-            'success' => true,
+            'success' => $updatedCount > 0,
             'order_id' => $orderId,
             'target_status' => $targetStatus,
             'updated_count' => $updatedCount,
