@@ -45,7 +45,19 @@ final class TableController extends Controller
 
         $db = Database::connection();
         $tableModel = new Table($db);
-        $success = $tableModel->updateStatus($tableId, $newStatus);
+        $currentTable = $tableModel->findById($tableId);
+        if (($currentTable['status'] ?? null) === 'cleaning' && $newStatus !== 'empty') {
+            $this->redirect('/tables?message=update_failed');
+        }
+        if ($newStatus === 'empty' && ($currentTable['status'] ?? null) === 'cleaning') {
+            $success = $tableModel->completeCleaning($tableId);
+            if (!$success) {
+                $reason = $tableModel->cleaningCompletionBlockReason($tableId);
+                $this->redirect('/tables?message=' . ($reason ?? 'update_failed'));
+            }
+        } else {
+            $success = $tableModel->updateStatus($tableId, $newStatus);
+        }
 
         $redirectUrl = isset($_POST['redirect']) && is_string($_POST['redirect']) && str_starts_with($_POST['redirect'], '/')
             ? $_POST['redirect']

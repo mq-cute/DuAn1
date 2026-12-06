@@ -1097,7 +1097,7 @@ final class Booking extends BaseModel
         int $bookingId,
         array $newTableIds,
         int $requestedRoomId,
-        int $userId,
+        ?int $userId,
         string $reason,
         ?string $note = null
     ): array {
@@ -1135,18 +1135,36 @@ final class Booking extends BaseModel
             $areaId = 0;
             $oldRoomId = (int)($booking['room_id'] ?? 0);
 
+            // Lock destination rows in a stable order so two concurrent transfers
+            // cannot claim the same table based on a stale floor-plan snapshot.
             $tableStmt = $this->db->prepare(
                 'SELECT id, room_id, area_id, capacity, status, is_active, table_fee, is_vip
                  FROM restaurant_tables WHERE id = :id FOR UPDATE'
             );
-            foreach ($newTableIds as $tableId) {
+            $lockedTables = [];
+            $tablesToLock = array_values(array_unique(array_merge($oldTableIds, $newTableIds)));
+            sort($tablesToLock, SORT_NUMERIC);
+            foreach ($tablesToLock as $tableId) {
                 $tableStmt->execute(['id' => $tableId]);
                 $table = $tableStmt->fetch(\PDO::FETCH_ASSOC);
+                if ($table === false) {
+                    throw new DomainException('table_busy');
+                }
+                $lockedTables[$tableId] = $table;
+            }
+            foreach ($newTableIds as $tableId) {
+                $table = $lockedTables[$tableId];
                 $isOwnedByBooking = in_array($tableId, $oldTableIds, true);
+                $activeOrderOnDestination = $this->db->prepare(
+                    'SELECT 1 FROM orders WHERE table_id = :table_id
+                     AND status NOT IN ("completed", "cancelled") LIMIT 1'
+                );
+                $activeOrderOnDestination->execute(['table_id' => $tableId]);
                 if (
                     $table === false
                     || (int)$table['is_active'] !== 1
                     || $table['status'] === 'locked'
+                    || (!$isOwnedByBooking && $activeOrderOnDestination->fetchColumn() !== false)
                     || (!$isOwnedByBooking && $table['status'] !== 'empty')
                     || (int)($table['room_id'] ?? 0) < 1
                     || (int)$table['room_id'] !== $requestedRoomId
@@ -1203,10 +1221,17 @@ final class Booking extends BaseModel
                 }
             }
 
+            $activeOrderCheck = $this->db->prepare(
+                'SELECT 1 FROM orders WHERE booking_id = :booking_id
+                 AND status NOT IN ("completed", "cancelled") LIMIT 1'
+            );
+            $activeOrderCheck->execute(['booking_id' => $bookingId]);
+            $hasActiveOrder = $activeOrderCheck->fetchColumn() !== false;
+
             $delete = $this->db->prepare('DELETE FROM booking_tables WHERE booking_id = :booking_id');
             $delete->execute(['booking_id' => $bookingId]);
             $release = $this->db->prepare(
-                'UPDATE restaurant_tables AS t SET status = "empty", updated_at = NOW()
+                'UPDATE restaurant_tables AS t SET status = :released_status, updated_at = NOW()
                  WHERE t.id = :table_id AND t.status IN ("reserved", "in_use", "serving", "awaiting_payment")
                    AND NOT EXISTS (
                      SELECT 1 FROM bookings b LEFT JOIN booking_tables bt ON bt.booking_id = b.id
@@ -1214,19 +1239,27 @@ final class Booking extends BaseModel
                        AND (b.table_id = t.id OR bt.table_id = t.id)
                    ) AND NOT EXISTS (
                      SELECT 1 FROM orders o WHERE o.table_id = t.id
-                       AND o.status NOT IN ("completed", "cancelled") AND (o.booking_id IS NULL OR o.booking_id <> :order_booking_id)
+                       AND o.status NOT IN ("completed", "cancelled")
+                       AND (o.booking_id IS NULL OR o.booking_id <> :order_booking_id)
                    )'
             );
             foreach ($oldTableIds as $oldTableId) {
-                $release->execute(['table_id' => $oldTableId, 'booking_id' => $bookingId, 'order_booking_id' => $bookingId]);
+                if (in_array($oldTableId, $newTableIds, true)) {
+                    continue;
+                }
+                $release->execute([
+                    'released_status' => ($booking['status'] === 'seated' || $hasActiveOrder) ? 'cleaning' : 'empty',
+                    'table_id' => $oldTableId,
+                    'booking_id' => $bookingId,
+                    'order_booking_id' => $bookingId,
+                ]);
             }
             $insert = $this->db->prepare(
                 'INSERT INTO booking_tables (booking_id, table_id, table_fee_snapshot)
                  VALUES (:booking_id, :table_id, :table_fee)'
             );
             foreach ($newTableIds as $tableId) {
-                $tableStmt->execute(['id' => $tableId]);
-                $table = $tableStmt->fetch(\PDO::FETCH_ASSOC);
+                $table = $lockedTables[$tableId];
                 $insert->execute([
                     'booking_id' => $bookingId,
                     'table_id' => $tableId,
@@ -1258,15 +1291,9 @@ final class Booking extends BaseModel
             );
             $orderTableUpdate->execute(['table_id' => $newTableIds[0], 'booking_id' => $bookingId]);
 
-            $activeOrderCheck = $this->db->prepare(
-                'SELECT 1 FROM orders WHERE booking_id = :booking_id AND status NOT IN ("completed", "cancelled") LIMIT 1'
-            );
-            $activeOrderCheck->execute(['booking_id' => $bookingId]);
-            $hasActiveOrder = $activeOrderCheck->fetchColumn() !== false;
-
             $isToday = (string)$booking['booking_date'] === date('Y-m-d');
-            if ($booking['status'] === 'seated') {
-                $newTableStatus = $hasActiveOrder ? 'serving' : 'in_use';
+            if ($booking['status'] === 'seated' || $hasActiveOrder) {
+                $newTableStatus = 'serving';
             } elseif ($isToday && in_array($booking['status'], ['pending', 'confirmed', 'waiting_pending'], true)) {
                 $newTableStatus = 'reserved';
             } else {
@@ -1358,57 +1385,20 @@ final class Booking extends BaseModel
 
     public function changeBookingTable(int $bookingId, int $newTableId, ?int $userId = null, ?string $reason = null): bool
     {
-        $bStmt = $this->db->prepare("SELECT * FROM bookings WHERE id = :id LIMIT 1");
-        $bStmt->execute(['id' => $bookingId]);
-        $booking = $bStmt->fetch(\PDO::FETCH_ASSOC);
-        if (!$booking) {
+        $tableStmt = $this->db->prepare('SELECT room_id FROM restaurant_tables WHERE id = :id LIMIT 1');
+        $tableStmt->execute(['id' => $newTableId]);
+        $roomId = $tableStmt->fetchColumn();
+        if ($roomId === false || (int)$roomId < 1) {
             throw new DomainException('booking_not_found');
         }
 
-        $oldTableIds = $this->tablesForBookingLocked($bookingId);
-        if ($oldTableIds === [] && !empty($booking['table_id'])) {
-            $oldTableIds = [(int)$booking['table_id']];
-        }
-
-        // Kiểm tra bàn mới có trống không
-        $tStmt = $this->db->prepare("SELECT * FROM restaurant_tables WHERE id = :id LIMIT 1");
-        $tStmt->execute(['id' => $newTableId]);
-        $newTable = $tStmt->fetch(\PDO::FETCH_ASSOC);
-        if (!$newTable || in_array($newTable['status'], ['in_use', 'serving', 'locked'], true)) {
-            throw new DomainException('table_busy');
-        }
-
-        // Cập nhật booking & booking_tables sang bàn mới
-        $up = $this->db->prepare("UPDATE bookings SET table_id = :new_table, updated_at = NOW() WHERE id = :id");
-        $up->execute(['new_table' => $newTableId, 'id' => $bookingId]);
-
-        $this->db->prepare("DELETE FROM booking_tables WHERE booking_id = :booking_id")
-            ->execute(['booking_id' => $bookingId]);
-        $this->db->prepare("INSERT INTO booking_tables (booking_id, table_id, table_fee_snapshot) VALUES (:booking_id, :table_id, :fee)")
-            ->execute([
-                'booking_id' => $bookingId,
-                'table_id' => $newTableId,
-                'fee' => self::resolveTableFee($newTable['table_fee'] ?? 0, !empty($newTable['is_vip'])),
-            ]);
-
-        // Đổi trạng thái bàn mới
-        if ($booking['status'] === 'seated') {
-            $this->setTableStatus($newTableId, 'in_use');
-        } elseif ((string)$booking['booking_date'] === date('Y-m-d')) {
-            $this->setTableStatus($newTableId, 'reserved');
-        }
-
-        // Giải phóng toàn bộ các bàn cũ không còn trong booking
-        foreach ($oldTableIds as $oldTableId) {
-            if ($oldTableId !== $newTableId) {
-                $this->releaseTableIfNoOtherBooking($oldTableId, $booking);
-            }
-        }
-
-        // Nếu đã có order đang mở trên bàn cũ, chuyển order sang bàn mới
-        $ordUp = $this->db->prepare("UPDATE orders SET table_id = :new_table, updated_at = NOW() WHERE booking_id = :bid AND status NOT IN ('completed', 'cancelled')");
-        $ordUp->execute(['new_table' => $newTableId, 'bid' => $bookingId]);
-
+        $this->replaceBookingTables(
+            $bookingId,
+            [$newTableId],
+            (int)$roomId,
+            $userId,
+            trim((string)$reason) !== '' ? (string)$reason : 'Chuyển bàn'
+        );
         return true;
     }
 
@@ -1484,7 +1474,7 @@ final class Booking extends BaseModel
             $existingOrderId = $ordCheck->fetchColumn();
             if ($existingOrderId !== false) {
                 foreach ($tableIds as $lockedTableId) {
-                    $this->setTableStatus($lockedTableId, 'in_use');
+                    $this->setTableStatus($lockedTableId, 'serving');
                 }
                 $this->markBookingSeated($booking, $bookingId, $userId);
                 $this->db->commit();
@@ -1584,7 +1574,7 @@ final class Booking extends BaseModel
             }
 
             foreach ($tableIds as $lockedTableId) {
-                $this->setTableStatus($lockedTableId, 'in_use');
+                $this->setTableStatus($lockedTableId, 'serving');
             }
             $this->markBookingSeated($booking, $bookingId, $userId);
             $this->db->commit();

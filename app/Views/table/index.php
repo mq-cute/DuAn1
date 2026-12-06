@@ -60,6 +60,8 @@ $statusConfig = [
 $messages = [
     'status_updated' => 'Cập nhật trạng thái bàn thành công!',
     'update_failed' => 'Không thể cập nhật trạng thái bàn.',
+    'table_not_cleaning' => 'Bàn không còn ở trạng thái đang dọn dẹp. Hãy tải lại sơ đồ bàn.',
+    'table_has_active_usage' => 'Chưa thể hoàn tất: bàn đang được gắn với lượt phục vụ hoặc đơn hàng còn hoạt động.',
     'invalid_csrf' => 'Biểu mẫu hết hạn, vui lòng thử lại.',
 ];
 ?>
@@ -210,6 +212,10 @@ $messages = [
                                         <span class="material-symbols-outlined text-[16px]">receipt_long</span>
                                         <span>Mở POS gọi món</span>
                                     </a>
+                                <?php elseif (in_array($table['status'], ['cleaning', 'locked'], true)): ?>
+                                    <span class="flex-1 py-2 px-3 rounded-xl bg-stone-100 text-stone-600 text-xs font-bold text-center">
+                                        <?= $table['status'] === 'cleaning' ? 'Đang dọn dẹp' : 'Tạm khóa' ?>
+                                    </span>
                                 <?php else: ?>
                                     <a href="/staff/pos?table_id=<?= (int) $table['id'] ?>" class="flex-1 py-2 px-3 rounded-xl bg-emerald-700 text-white text-xs font-bold text-center hover:bg-emerald-800 transition flex items-center justify-center gap-1">
                                         <span class="material-symbols-outlined text-[16px]">add_circle</span>
@@ -218,6 +224,7 @@ $messages = [
                                 <?php endif; ?>
 
                                 <!-- Change Status Dropdown / Fast Action -->
+                                <?php if ($table['status'] !== 'cleaning'): ?>
                                 <div class="relative">
                                     <form action="/tables/<?= (int) $table['id'] ?>/status" method="post" class="inline m-0">
                                         <input type="hidden" name="_csrf_token" value="<?= View::escape($csrfToken) ?>">
@@ -231,6 +238,7 @@ $messages = [
                                         </select>
                                     </form>
                                 </div>
+                                <?php endif; ?>
                             </div>
                         </div>
                     <?php endforeach; ?>
