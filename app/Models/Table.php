@@ -99,6 +99,9 @@ final class Table extends BaseModel
 
     public function updateTable(int $id, array $data): bool
     {
+        $status = in_array($data['status'] ?? '', array_keys(self::VALID_STATUSES), true)
+            ? (string) $data['status']
+            : 'empty';
         $stmt = $this->db->prepare(
             'UPDATE restaurant_tables
              SET area_id = :area_id,
@@ -115,7 +118,8 @@ final class Table extends BaseModel
                  vip_privileges = :vip_privileges,
                  description = :description,
                  updated_at = NOW()
-             WHERE id = :id'
+             WHERE id = :id
+               AND (status <> "cleaning" OR :requested_status = "cleaning")'
         );
 
         return $stmt->execute([
@@ -124,7 +128,8 @@ final class Table extends BaseModel
             'code' => strtoupper(trim((string)$data['code'])),
             'name' => trim((string)$data['name']),
             'capacity' => max(1, (int)$data['capacity']),
-            'status' => in_array($data['status'] ?? '', array_keys(self::VALID_STATUSES), true) ? $data['status'] : 'empty',
+            'status' => $status,
+            'requested_status' => $status,
             'is_active' => !empty($data['is_active']) ? 1 : 0,
             'position_x' => isset($data['position_x']) ? (int)$data['position_x'] : 50,
             'position_y' => isset($data['position_y']) ? (int)$data['position_y'] : 50,
@@ -422,16 +427,146 @@ final class Table extends BaseModel
             return false;
         }
 
+        if ($status === 'empty') {
+            $this->db->beginTransaction();
+            try {
+                $lock = $this->db->prepare('SELECT status FROM restaurant_tables WHERE id = :id FOR UPDATE');
+                $lock->execute(['id' => $tableId]);
+                $currentStatus = $lock->fetchColumn();
+                if ($currentStatus === false || $currentStatus === 'cleaning') {
+                    $this->db->rollBack();
+                    return false;
+                }
+                if ($this->hasLiveTableUsage($tableId)) {
+                    $this->db->rollBack();
+                    return false;
+                }
+                $release = $this->db->prepare(
+                    "UPDATE restaurant_tables SET status = 'empty', updated_at = CURRENT_TIMESTAMP WHERE id = :id"
+                );
+                $release->execute(['id' => $tableId]);
+                $this->db->commit();
+                return true;
+            } catch (\Throwable $exception) {
+                if ($this->db->inTransaction()) {
+                    $this->db->rollBack();
+                }
+                throw $exception;
+            }
+        }
+
         $stmt = $this->db->prepare(
             'UPDATE restaurant_tables
              SET status = :status, updated_at = CURRENT_TIMESTAMP
-             WHERE id = :id'
+             WHERE id = :id
+               AND (status <> "cleaning" OR :requested_status = "cleaning")'
         );
 
-        return $stmt->execute([
+        $executed = $stmt->execute([
             'status' => $status,
             'id' => $tableId,
+            'requested_status' => $status,
         ]);
+        if (!$executed) {
+            return false;
+        }
+        if ($stmt->rowCount() === 1) {
+            return true;
+        }
+
+        $current = $this->db->prepare('SELECT status FROM restaurant_tables WHERE id = :id');
+        $current->execute(['id' => $tableId]);
+        return $current->fetchColumn() === $status;
+    }
+
+    public function completeCleaning(int $tableId): bool
+    {
+        $this->db->beginTransaction();
+        try {
+            $lock = $this->db->prepare(
+                'SELECT id, status FROM restaurant_tables WHERE id = :id FOR UPDATE'
+            );
+            $lock->execute(['id' => $tableId]);
+            $table = $lock->fetch(PDO::FETCH_ASSOC);
+            if ($table === false || $table['status'] !== 'cleaning') {
+                $this->db->rollBack();
+                return false;
+            }
+
+            if ($this->cleaningCompletionBlockReason($tableId) !== null) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            $release = $this->db->prepare(
+                "UPDATE restaurant_tables SET status = 'empty', updated_at = CURRENT_TIMESTAMP
+                 WHERE id = :id AND status = 'cleaning'"
+            );
+            $release->execute(['id' => $tableId]);
+            $updated = $release->rowCount() === 1;
+            $this->db->commit();
+            return $updated;
+        } catch (\Throwable $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    public function cleaningCompletionBlockReason(int $tableId): ?string
+    {
+        $status = $this->db->prepare('SELECT status FROM restaurant_tables WHERE id = :id');
+        $status->execute(['id' => $tableId]);
+        if ($status->fetchColumn() !== 'cleaning') {
+            return 'table_not_cleaning';
+        }
+
+        return $this->hasLiveTableUsage($tableId) ? 'table_has_active_usage' : null;
+    }
+
+    private function hasLiveTableUsage(int $tableId): bool
+    {
+        $activeBooking = $this->db->prepare(
+            "SELECT 1 FROM bookings b
+             WHERE b.status = 'seated'
+               AND (
+                   EXISTS (SELECT 1 FROM booking_tables bt
+                           WHERE bt.booking_id = b.id AND bt.table_id = :linked_table)
+                   OR (b.table_id = :primary_table AND NOT EXISTS (
+                       SELECT 1 FROM booking_tables current_bt WHERE current_bt.booking_id = b.id
+                   ))
+               )
+             LIMIT 1"
+        );
+        $activeBooking->execute(['primary_table' => $tableId, 'linked_table' => $tableId]);
+        if ($activeBooking->fetchColumn() !== false) {
+            return true;
+        }
+
+        $activeOrder = $this->db->prepare(
+            "SELECT 1 FROM orders o
+             WHERE o.status NOT IN ('completed', 'cancelled')
+               AND (
+                   (o.booking_id IS NULL AND o.table_id = :unbooked_table)
+                   OR EXISTS (SELECT 1 FROM booking_tables bt
+                              WHERE bt.booking_id = o.booking_id AND bt.table_id = :linked_table)
+                   OR (o.booking_id IS NOT NULL AND o.table_id = :legacy_table
+                       AND EXISTS (SELECT 1 FROM bookings current_booking
+                                   WHERE current_booking.id = o.booking_id
+                                     AND current_booking.table_id = o.table_id)
+                       AND NOT EXISTS (
+                           SELECT 1 FROM booking_tables current_bt WHERE current_bt.booking_id = o.booking_id
+                       ))
+               )
+             LIMIT 1"
+        );
+        $activeOrder->execute([
+            'unbooked_table' => $tableId,
+            'linked_table' => $tableId,
+            'legacy_table' => $tableId,
+        ]);
+        return $activeOrder->fetchColumn() !== false;
     }
 
     public function getFloorPlanData(?int $areaId = null): array

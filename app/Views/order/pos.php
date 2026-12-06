@@ -230,6 +230,10 @@ $formatCurrency = static fn (mixed $amount): string => View::currency(
                                     <span class="material-symbols-outlined text-[15px]">receipt_long</span>
                                     <span>In tạm tính</span>
                                 </a>
+                            <?php elseif (in_array($tbl['status'], ['cleaning', 'locked'], true)): ?>
+                                <div class="col-span-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-center text-xs font-semibold text-stone-600">
+                                    <?= $tbl['status'] === 'cleaning' ? 'Bàn đang dọn dẹp, chưa thể nhận khách mới.' : 'Bàn đang tạm khóa.' ?>
+                                </div>
                             <?php else: ?>
                                 <button type="button" onclick="event.stopPropagation(); openNewOrderForTable(<?= (int) $tbl['id'] ?>, '<?= View::escape($tbl['code']) ?>')" class="col-span-3 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition flex items-center justify-center gap-1">
                                     <span class="material-symbols-outlined text-[16px]">add_circle</span>
@@ -461,10 +465,16 @@ $formatCurrency = static fn (mixed $amount): string => View::currency(
                                 <h3 class="text-xl font-headline font-bold text-on-surface">Bàn <?= View::escape($selectedTable['code']) ?> đang sẵn sàng</h3>
                                 <p class="text-xs text-on-surface-variant">Bàn chưa có lượt khách hoặc đơn gọi món nào đang diễn ra. Tạo đơn mới để bắt đầu tiếp đón thực khách.</p>
                             </div>
+                            <?php if (in_array($selectedTable['status'], ['cleaning', 'locked'], true)): ?>
+                                <p class="rounded-xl bg-stone-50 px-4 py-3 text-sm font-semibold text-stone-600">
+                                    <?= $selectedTable['status'] === 'cleaning' ? 'Bàn đang dọn dẹp, chưa thể nhận khách mới.' : 'Bàn đang tạm khóa.' ?>
+                                </p>
+                            <?php else: ?>
                             <button type="button" onclick="openNewOrderForTable(<?= (int) $selectedTable['id'] ?>, '<?= View::escape($selectedTable['code']) ?>')" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-on-primary font-bold text-xs hover:bg-primary-container shadow-sm transition">
                                 <span class="material-symbols-outlined text-[18px]">add_circle</span>
                                 <span>Tạo Đơn Gọi Món Cho Bàn Này</span>
                             </button>
+                            <?php endif; ?>
                         </div>
                     <?php endif; ?>
                 </div>

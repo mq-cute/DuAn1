@@ -334,6 +334,10 @@ final class TableAdminController extends Controller
             $this->redirect('/admin/tables?message=update_failed');
         }
 
+        if (($details['table']['status'] ?? null) === 'cleaning' && $newStatus !== 'empty') {
+            $this->redirect('/admin/tables?message=update_failed');
+        }
+
         if ($newStatus === 'in_use') {
             $booking = $details['booking'];
             if ($booking === null || !in_array($booking['status'], ['pending', 'confirmed', 'waiting_pending', 'seated'], true)) {
@@ -345,6 +349,11 @@ final class TableAdminController extends Controller
             } catch (DomainException) {
                 $this->redirect('/admin/tables?message=update_failed');
             }
+        }
+
+        if ($newStatus === 'empty' && ($details['table']['status'] ?? null) === 'cleaning') {
+            $success = $tableModel->completeCleaning($tableId);
+            $this->redirect('/admin/tables?message=' . ($success ? 'status_updated' : 'update_failed'));
         }
 
         if (in_array($newStatus, ['empty', 'cleaning', 'locked'], true)

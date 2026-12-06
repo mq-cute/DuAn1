@@ -187,8 +187,10 @@ final class Order extends BaseModel
             if ($table === false) {
                 throw new DomainException('Bàn không tồn tại.');
             }
-            if ($table['status'] === 'locked') {
-                throw new DomainException('Bàn đang bị khóa, không thể mở đơn.');
+            if (in_array($table['status'], ['locked', 'cleaning'], true)) {
+                throw new DomainException($table['status'] === 'cleaning'
+                    ? 'Bàn đang được dọn dẹp, chưa thể mở đơn.'
+                    : 'Bàn đang bị khóa, không thể mở đơn.');
             }
 
             // Check if there is already an active unpaid order on this table
