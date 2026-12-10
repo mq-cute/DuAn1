@@ -75,8 +75,8 @@ final class Table extends BaseModel
     {
         $stmt = $this->db->prepare(
             'INSERT INTO restaurant_tables 
-             (area_id, room_id, code, name, capacity, status, is_active, position_x, position_y, is_vip, vip_privileges, description, created_at, updated_at)
-             VALUES (:area_id, :room_id, :code, :name, :capacity, :status, :is_active, :position_x, :position_y, :is_vip, :vip_privileges, :description, NOW(), NOW())'
+             (area_id, room_id, code, name, capacity, status, is_active, position_x, position_y, is_vip, table_fee, vip_privileges, description, created_at, updated_at)
+             VALUES (:area_id, :room_id, :code, :name, :capacity, :status, :is_active, :position_x, :position_y, :is_vip, 0, :vip_privileges, :description, NOW(), NOW())'
         );
         $stmt->execute([
             'area_id' => (int)$data['area_id'],
@@ -113,6 +113,7 @@ final class Table extends BaseModel
                  position_x = :position_x,
                  position_y = :position_y,
                  is_vip = :is_vip,
+                 table_fee = 0,
                  vip_privileges = :vip_privileges,
                  description = :description,
                  updated_at = NOW()
@@ -212,15 +213,17 @@ final class Table extends BaseModel
         $code = strtoupper(trim((string)($data['code'] ?? '')));
         $stmt = $this->db->prepare(
             'INSERT INTO rooms
-                (room_type_id, code, name, description, is_active, sort_order, created_at, updated_at)
+                (room_type_id, code, name, description, room_type, booking_fee, is_active, sort_order, created_at, updated_at)
              VALUES
-                (:room_type_id, :code, :name, :description, :is_active, :sort_order, NOW(), NOW())'
+                (:room_type_id, :code, :name, :description, :room_type, :booking_fee, :is_active, :sort_order, NOW(), NOW())'
         );
         $stmt->execute([
             'room_type_id' => (int)$data['room_type_id'],
             'code' => $code,
             'name' => trim((string)$data['name']),
             'description' => trim((string)($data['description'] ?? '')),
+            'room_type' => ($data['room_type'] ?? 'standard') === 'vip' ? 'vip' : 'standard',
+            'booking_fee' => ($data['room_type'] ?? 'standard') === 'vip' ? max(0, (float)($data['booking_fee'] ?? 250000)) : 0,
             'is_active' => !empty($data['is_active']) ? 1 : 0,
             'sort_order' => (int)($data['sort_order'] ?? 0),
         ]);
@@ -235,6 +238,11 @@ final class Table extends BaseModel
                  code = :code,
                  name = :name,
                  description = :description,
+                 room_type = :room_type,
+                 booking_fee = CASE
+                     WHEN :fee_room_type = :vip_room_type THEN COALESCE(:booking_fee, booking_fee)
+                     ELSE 0
+                 END,
                  is_active = :is_active,
                  sort_order = :sort_order,
                  updated_at = NOW()
@@ -245,6 +253,10 @@ final class Table extends BaseModel
             'code' => strtoupper(trim((string)$data['code'])),
             'name' => trim((string)$data['name']),
             'description' => trim((string)($data['description'] ?? '')),
+            'room_type' => ($data['room_type'] ?? 'standard') === 'vip' ? 'vip' : 'standard',
+            'fee_room_type' => ($data['room_type'] ?? 'standard') === 'vip' ? 'vip' : 'standard',
+            'vip_room_type' => 'vip',
+            'booking_fee' => isset($data['booking_fee']) ? max(0, (float)$data['booking_fee']) : null,
             'is_active' => !empty($data['is_active']) ? 1 : 0,
             'sort_order' => (int)($data['sort_order'] ?? 0),
             'id' => $id,

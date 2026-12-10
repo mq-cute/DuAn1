@@ -224,10 +224,13 @@ final class BookingAdminController extends Controller
         foreach ($details as $item) {
             $foodSubtotal += (float) $item['unit_price'] * (int) $item['quantity'];
         }
-        $tableFee = Booking::resolveRoomFee(
-            (string) ($booking['room_type'] ?? 'standard'),
-            $booking['room_booking_fee'] ?? null
-        );
+        $savedEstimate = (float) ($booking['estimated_total'] ?? 0);
+        $tableFee = $savedEstimate > 0
+            ? max(0.0, round($savedEstimate - $foodSubtotal, 2))
+            : Booking::resolveRoomFee(
+                (string) ($booking['room_type'] ?? 'standard'),
+                $booking['room_booking_fee'] ?? null
+            );
         $subtotal = $foodSubtotal + $tableFee;
         $pricing = (new \App\Models\RestaurantSetting(Database::connection()))->getPricingRates();
         $serviceCharge = round($subtotal * $pricing['service_charge_rate']);

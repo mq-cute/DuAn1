@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS `booking_tables` (
 
 INSERT IGNORE INTO `booking_tables` (`booking_id`, `table_id`, `table_fee_snapshot`)
 SELECT b.id, b.table_id,
-       CASE WHEN t.table_fee > 0 THEN t.table_fee ELSE (CASE WHEN t.is_vip = 1 THEN 200000 ELSE 100000 END) END
+       0.00
 FROM `bookings` b
 INNER JOIN `restaurant_tables` t ON t.id = b.table_id
 WHERE b.table_id IS NOT NULL;

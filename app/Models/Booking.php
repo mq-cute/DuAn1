@@ -25,16 +25,16 @@ final class Booking extends BaseModel
 
     public static function resolveRoomFee(string $roomType, float|string|null $configuredFee = null): float
     {
-        if ($configuredFee !== null) {
-            return max(0.0, (float) $configuredFee);
+        if (strtolower($roomType) !== 'vip') {
+            return 0.0;
         }
 
-        return $roomType === 'vip' ? 250000.0 : 100000.0;
+        return $configuredFee === null ? 250000.0 : max(0.0, (float) $configuredFee);
     }
 
     public static function calculateDepositAmount(string $roomType, float $roomFee, float $foodSubtotal): float
     {
-        $roomFee = max(0.0, $roomFee);
+        $roomFee = self::resolveRoomFee($roomType, $roomFee);
         $foodSubtotal = max(0.0, $foodSubtotal);
         return round(($roomFee + $foodSubtotal) * 0.25);
     }
@@ -261,7 +261,7 @@ final class Booking extends BaseModel
             }
 
             $roomType = (string) ($roomRow['room_type'] ?? 'standard');
-            $bookingFee = self::resolveRoomFee($roomType, $roomRow['booking_fee'] ?? 0);
+            $bookingFee = self::resolveRoomFee($roomType, $roomRow['booking_fee'] ?? null);
 
             $rooms[] = [
                 'room_id' => $rId,
@@ -434,7 +434,7 @@ final class Booking extends BaseModel
             }
             $roomFee = self::resolveRoomFee(
                 (string) ($tables[0]['room_type'] ?? 'standard'),
-                $tables[0]['room_booking_fee'] ?? 0
+                $tables[0]['room_booking_fee'] ?? null
             );
 
             $orderableDishes = $this->lockOrderableDishes(array_keys($cart));
@@ -1480,7 +1480,10 @@ final class Booking extends BaseModel
             foreach ($items as $item) {
                 $foodTotal += (float) $item['unit_price'] * (int) $item['quantity'];
             }
-            $tableFee = $fallbackRoomFee;
+            $bookingEstimate = (float) ($booking['estimated_total'] ?? 0);
+            $tableFee = $bookingEstimate > 0
+                ? max(0.0, round($bookingEstimate - $foodTotal, 2))
+                : $fallbackRoomFee;
             $subtotal = $foodTotal + $tableFee;
             $discount = 0.0;
             $billableSubtotal = $subtotal;

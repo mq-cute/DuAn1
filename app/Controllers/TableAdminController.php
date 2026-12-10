@@ -137,7 +137,11 @@ final class TableAdminController extends Controller
         $name = trim((string)($_POST['name'] ?? ''));
         $code = strtoupper(trim((string)($_POST['code'] ?? '')));
         $roomTypeId = (int)($_POST['room_type_id'] ?? 0);
-        if ($name === '' || $code === '' || $roomTypeId <= 0) {
+        $roomType = ($_POST['room_type'] ?? 'standard') === 'vip' ? 'vip' : 'standard';
+        $bookingFeeInput = array_key_exists('booking_fee', $_POST)
+            ? filter_var($_POST['booking_fee'], FILTER_VALIDATE_FLOAT)
+            : null;
+        if ($name === '' || $code === '' || $roomTypeId <= 0 || $bookingFeeInput === false || ($bookingFeeInput !== null && $bookingFeeInput < 0)) {
             $this->redirect('/admin/tables?message=room_info_required');
         }
 
@@ -147,6 +151,8 @@ final class TableAdminController extends Controller
                 'code' => $code,
                 'name' => $name,
                 'description' => trim((string)($_POST['description'] ?? '')),
+                'room_type' => $roomType,
+                'booking_fee' => $bookingFeeInput ?? 250000,
                 'is_active' => !empty($_POST['is_active']),
                 'sort_order' => (int)($_POST['sort_order'] ?? 0),
             ]);
@@ -166,7 +172,11 @@ final class TableAdminController extends Controller
         $name = trim((string)($_POST['name'] ?? ''));
         $code = strtoupper(trim((string)($_POST['code'] ?? '')));
         $roomTypeId = (int)($_POST['room_type_id'] ?? 0);
-        if ($name === '' || $code === '' || $roomTypeId <= 0) {
+        $roomType = ($_POST['room_type'] ?? 'standard') === 'vip' ? 'vip' : 'standard';
+        $bookingFeeInput = array_key_exists('booking_fee', $_POST)
+            ? filter_var($_POST['booking_fee'], FILTER_VALIDATE_FLOAT)
+            : null;
+        if ($name === '' || $code === '' || $roomTypeId <= 0 || $bookingFeeInput === false || ($bookingFeeInput !== null && $bookingFeeInput < 0)) {
             $this->redirect('/admin/tables?message=room_info_required');
         }
 
@@ -176,6 +186,8 @@ final class TableAdminController extends Controller
                 'code' => $code,
                 'name' => $name,
                 'description' => trim((string)($_POST['description'] ?? '')),
+                'room_type' => $roomType,
+                'booking_fee' => $bookingFeeInput,
                 'is_active' => !empty($_POST['is_active']),
                 'sort_order' => (int)($_POST['sort_order'] ?? 0),
             ]);

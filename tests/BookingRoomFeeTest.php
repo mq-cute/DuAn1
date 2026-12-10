@@ -20,20 +20,22 @@ spl_autoload_register(static function (string $class) use ($root): void {
 use App\Models\Booking;
 
 $assertions = [
-    Booking::resolveRoomFee('standard', 100000) === 100000.0,
-    Booking::resolveRoomFee('standard', 500000) === 500000.0,
+    Booking::resolveRoomFee('standard', 100000) === 0.0,
+    Booking::resolveRoomFee('standard', 500000) === 0.0,
+    Booking::resolveRoomFee('standard') === 0.0,
     Booking::resolveRoomFee('vip', 250000) === 250000.0,
+    Booking::resolveRoomFee('vip', 375000) === 375000.0,
     Booking::resolveRoomFee('vip', 0) === 0.0,
     Booking::resolveRoomFee('vip') === 250000.0,
     Booking::resolveTableFees([
         ['table_fee' => 125000, 'is_vip' => 0],
         ['table_fee' => 175000, 'is_vip' => 1],
     ]) === [0.0, 0.0],
-    Booking::calculateDepositAmount('standard', 100000, 0) === 25000.0,
-    Booking::calculateDepositAmount('standard', 100000, 400000) === 125000.0,
+    Booking::calculateDepositAmount('standard', 100000, 0) === 0.0,
+    Booking::calculateDepositAmount('standard', 100000, 400000) === 100000.0,
     Booking::calculateDepositAmount('vip', 250000, 0) === 62500.0,
     Booking::calculateDepositAmount('vip', 250000, 400000) === 162500.0,
-    Booking::feeTotalFromEstimate(775000, 100000) === 675000.0,
+    Booking::feeTotalFromEstimate(675000, 0) === 675000.0,
 ];
 
 foreach ($assertions as $index => $passed) {
@@ -108,17 +110,17 @@ $data = [
     'today' => date('Y-m-d'),
 ];
 
-$render = static function () use ($root, $data): string {
+$render = static function (array $data) use ($root): string {
     extract($data, EXTR_SKIP);
     ob_start();
     require $root . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR
         . 'Views' . DIRECTORY_SEPARATOR . 'booking' . DIRECTORY_SEPARATOR . 'new.php';
     return (string) ob_get_clean();
 };
-$html = $render();
+$html = $render($data);
 
-if (!str_contains($html, 'data-room-fee="100000"')) {
-    throw new RuntimeException('Standard room booking fee is not displayed from its configured value.');
+if (!str_contains($html, 'data-room-fee="0"')) {
+    throw new RuntimeException('Standard room booking fee must remain zero even when legacy fee data is present.');
 }
 if (!str_contains($html, 'data-room-fee="250000"') || !str_contains($html, '250.000')) {
     throw new RuntimeException('The 250,000 VND VIP booking fee is not displayed in the booking UI.');
@@ -128,6 +130,12 @@ if (str_contains($html, 'data-table-fee=') || str_contains($html, 'table_fee')) 
 }
 if (!str_contains($html, 'id="summary-estimated-total">350.000') || !str_contains($html, 'id="summary-deposit-amount">87.500')) {
     throw new RuntimeException('The booking UI does not total the VIP room fee and preorder food correctly.');
+}
+
+$updatedFeeData = $data;
+$updatedFeeData['rooms'][1]['booking_fee'] = 375000;
+if (!str_contains($render($updatedFeeData), 'data-room-fee="375000"')) {
+    throw new RuntimeException('The booking UI does not reflect the current configured VIP room fee.');
 }
 
 echo "Booking pricing tests passed.\n";

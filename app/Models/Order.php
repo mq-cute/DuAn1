@@ -573,14 +573,6 @@ final class Order extends BaseModel
                 $roomRow = $roomStmt->fetch(PDO::FETCH_ASSOC);
             }
 
-            if ($roomRow !== false && array_key_exists('room_type', $roomRow)) {
-                $roomType = (string) $roomRow['room_type'];
-                $tableFee = Booking::resolveRoomFee($roomType, $roomRow['booking_fee'] ?? null);
-            } else {
-                $tableFee = 0.0;
-            }
-
-
             // Fetch pre-ordered dishes
             $dStmt = $this->db->prepare(
                 'SELECT bd.*, d.name AS dish_name, d.price AS current_price, d.is_available
@@ -597,6 +589,12 @@ final class Order extends BaseModel
                 $unitPrice = (float) $po['unit_price'];
                 $subtotal += $unitPrice * (int) $po['quantity'];
             }
+            $savedEstimate = (float) ($booking['estimated_total'] ?? 0);
+            $tableFee = $savedEstimate > 0
+                ? max(0.0, round($savedEstimate - $subtotal, 2))
+                : ($roomRow !== false && array_key_exists('room_type', $roomRow)
+                    ? Booking::resolveRoomFee((string) $roomRow['room_type'], $roomRow['booking_fee'] ?? null)
+                    : 0.0);
             $discount = 0.0;
             $billableSubtotal = $subtotal + $tableFee;
 
@@ -763,7 +761,7 @@ final class Order extends BaseModel
 
         // Chỉ voucher được nhân viên chọn tại hóa đơn mới được áp dụng.
         $ordStmt = $this->db->prepare(
-            'SELECT o.discount, o.voucher_code, r.room_type, r.booking_fee,
+            'SELECT o.discount, o.voucher_code, o.table_fee AS room_fee_snapshot, r.room_type, r.booking_fee,
                     v.discount_type, v.discount_value, v.min_order_amount, v.max_discount_amount
              FROM orders o
              LEFT JOIN vouchers v ON v.id = o.voucher_id
@@ -775,9 +773,7 @@ final class Order extends BaseModel
         $ordStmt->execute(['id' => $orderId]);
         $ordData = $ordStmt->fetch(PDO::FETCH_ASSOC);
 
-        $tableFee = $ordData === false
-            ? 0.0
-            : Booking::resolveRoomFee((string) ($ordData['room_type'] ?? 'standard'), $ordData['booking_fee'] ?? null);
+        $tableFee = $ordData === false ? 0.0 : max(0.0, (float) ($ordData['room_fee_snapshot'] ?? 0));
         $discount = !empty($ordData['discount']) ? (float)$ordData['discount'] : 0.0;
         if (!empty($ordData['voucher_code']) && !empty($ordData['discount_type'])) {
             $discount = Voucher::calculateDiscount([

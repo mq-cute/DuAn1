@@ -123,6 +123,7 @@ foreach ($allTables as $t) {
                 </div>
                 <label class="block text-xs font-bold">Tên phòng</label>
                 <input name="name" required maxlength="150" class="w-full border rounded-lg p-2 text-sm" placeholder="Phòng VIP 01">
+                <div class="grid grid-cols-2 gap-3"><label class="text-xs font-bold">Loại phòng<select name="room_type" class="mt-1 w-full border rounded-lg p-2 text-sm"><option value="standard">Phòng thường · miễn phí</option><option value="vip">Phòng VIP</option></select></label><label class="text-xs font-bold">Phí phòng VIP (đ)<input name="booking_fee" type="number" min="0" step="1000" value="250000" class="mt-1 w-full border rounded-lg p-2 text-sm"></label></div>
                 <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="is_active" value="1" checked> Đang hoạt động</label>
                 <button class="px-3 py-2 rounded-lg bg-admin-navy text-gold text-xs font-bold" type="submit">Thêm phòng</button>
             </form>
@@ -139,10 +140,12 @@ foreach ($allTables as $t) {
                                     <option value="<?= (int) $area['id'] ?>" <?= (int) $area['id'] === (int) $room['room_type_id'] ? 'selected' : '' ?>><?= View::escape($area['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
+                            <select name="room_type" class="col-span-3 border rounded p-1 text-xs"><option value="standard" <?= ($room['room_type'] ?? 'standard') === 'standard' ? 'selected' : '' ?>>Phòng thường · miễn phí</option><option value="vip" <?= ($room['room_type'] ?? '') === 'vip' ? 'selected' : '' ?>>Phòng VIP</option></select>
+                            <input name="booking_fee" type="number" min="0" step="1000" value="<?= (int) ($room['booking_fee'] ?? 0) ?>" aria-label="Phí phòng VIP" class="col-span-3 border rounded p-1 text-xs">
                             <label class="col-span-1 text-center text-xs"><input type="checkbox" name="is_active" value="1" <?= (int) $room['is_active'] === 1 ? 'checked' : '' ?>></label>
                             <button class="col-span-1 text-xs font-bold text-admin-navy" type="submit">Lưu</button>
                         </form>
-                        <p class="px-2 text-[11px] text-slate-500">Phí sử dụng phòng: <strong><?= View::currency($room['booking_fee'] ?? 0) ?></strong></p>
+                        <p class="px-2 text-[11px] text-slate-500">Phí phòng: <strong><?= View::currency(($room['room_type'] ?? 'standard') === 'vip' ? ($room['booking_fee'] ?? 250000) : 0) ?></strong> · Phí bàn: 0đ</p>
                     <?php endforeach; ?>
                     <?php if (($rooms ?? []) === []): ?><p class="text-xs text-slate-500">Chưa có phòng.</p><?php endif; ?>
                 </div>

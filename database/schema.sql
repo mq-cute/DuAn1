@@ -103,6 +103,8 @@ CREATE TABLE `rooms` (
   `code` varchar(30) NOT NULL,
   `name` varchar(150) NOT NULL,
   `description` text NULL,
+  `room_type` enum('standard','vip') NOT NULL DEFAULT 'standard',
+  `booking_fee` decimal(12,2) NOT NULL DEFAULT 0.00,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `sort_order` int NOT NULL DEFAULT 0,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
