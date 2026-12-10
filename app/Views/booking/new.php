@@ -265,7 +265,7 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialRoomType, $initi
             </section>
 
             <section class="booking-step booking-cost-summary">
-                <div class="step-heading"><span>05</span><div><h2>Tóm tắt chi phí đặt bàn</h2><p>Bàn không thu phụ thu. Phí phòng VIP 250.000đ là khoản phí sử dụng phòng VIP; phòng khác áp dụng mức phí đã cấu hình.</p></div></div>
+                <div class="step-heading"><span>05</span><div><h2>Tóm tắt chi phí đặt bàn</h2><p>Bàn không thu phụ phí. Phòng thường miễn phí; phòng VIP thu theo mức phí Admin đang cấu hình, một lần cho mỗi phòng.</p></div></div>
                 <dl class="booking-cost-list">
                     <div>
                         <dt>Phí phòng (<span id="summary-room-type">Chưa chọn phòng</span>)</dt>

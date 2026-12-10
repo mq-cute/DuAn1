@@ -178,6 +178,7 @@ final class Invoice extends BaseModel
                     o.id AS order_id, o.notes AS order_notes, o.created_at AS order_created_at,
                     o.voucher_code AS order_voucher_code,
                     o.customer_name AS order_customer_name, o.booking_id,
+                    o.table_fee AS order_room_fee_snapshot,
                     b.user_id AS booking_user_id, b.customer_name AS booking_customer_name,
                     COALESCE(b.deposit_amount, 0) AS booking_deposit_amount,
                     b.deposit_received_at AS booking_deposit_received_at,
@@ -202,10 +203,7 @@ final class Invoice extends BaseModel
         if ($invoice === false) {
             return null;
         }
-        $invoice['room_fee'] = Booking::resolveRoomFee(
-            (string) ($invoice['booking_room_type'] ?? 'standard'),
-            $invoice['booking_room_fee'] ?? null
-        );
+        $invoice['room_fee'] = max(0.0, (float) ($invoice['order_room_fee_snapshot'] ?? 0));
 
         // Fetch order items
         $itemStmt = $this->db->prepare(
@@ -749,24 +747,7 @@ final class Invoice extends BaseModel
 
     private function roomAwareTableFee(array $order): float
     {
-        $statement = $this->db->prepare(
-            'SELECT r.room_type, r.booking_fee
-             FROM restaurant_tables t
-             LEFT JOIN rooms r ON r.id = COALESCE(
-                 (SELECT b.room_id FROM bookings b WHERE b.id = :booking_id), t.room_id
-             )
-             WHERE t.id = :table_id LIMIT 1'
-        );
-        $statement->execute([
-            'booking_id' => (int) ($order['booking_id'] ?? 0),
-            'table_id' => (int) ($order['table_id'] ?? 0),
-        ]);
-        $room = $statement->fetch(PDO::FETCH_ASSOC);
-        if ($room === false) {
-            return 0.0;
-        }
-
-        return Booking::resolveRoomFee((string) ($room['room_type'] ?? 'standard'), $room['booking_fee'] ?? null);
+        return max(0.0, (float) ($order['table_fee'] ?? 0));
     }
 
     public function updateOrderVoucher(int $orderId, string $code): void

@@ -58,7 +58,10 @@ $messages = [
                 foreach ($details ?? [] as $detail) {
                     $preorderSubtotal += (float) $detail['unit_price'] * (int) $detail['quantity'];
                 }
-                $bookingFeeTotal = Booking::resolveRoomFee((string) ($booking['room_type'] ?? 'standard'), $booking['room_booking_fee'] ?? null);
+                $savedEstimate = (float) ($booking['estimated_total'] ?? 0);
+                $bookingFeeTotal = $savedEstimate > 0
+                    ? max(0.0, round($savedEstimate - $preorderSubtotal, 2))
+                    : Booking::resolveRoomFee((string) ($booking['room_type'] ?? 'standard'), $booking['room_booking_fee'] ?? null);
                 $bookingFeeLabel = 'Phí phòng';
                 $bookingEstimatedTotal = $bookingFeeTotal + $preorderSubtotal;
                 ?>

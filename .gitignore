@@ -4,6 +4,7 @@
 !/storage/logs/.gitkeep
 /storage/invoices/*
 !/storage/invoices/.gitkeep
+/storage/backups/*
 /public/assets/uploads/*
 !/public/assets/uploads/.gitkeep
 /public/    assets/invoices/*.pdf

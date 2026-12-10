@@ -342,7 +342,9 @@ Khi thành viên trong nhóm kéo code mới về máy đã cài đặt từ tr�
      mysql -u root -p restaurant_booking < database/migrations/20261202_order_payment_pending_verification.sql
      mysql -u root -p restaurant_booking < database/migrations/20261128_room_multi_table_booking.sql
      php database/migrations/20261203_cleanup_legacy_booking_fields.php
+     mysql -u root -p restaurant_booking < database/migrations/20261203_room_type_and_fee.sql
      mysql -u root -p restaurant_booking < database/migrations/20261210_vip_room_booking_fee.sql
+     mysql -u root -p restaurant_booking < database/migrations/20261211_room_and_table_fee_rules.sql
      ```
      *(Lưu ý: Không chạy lại tệp `.sql` đã từng import trước đó vì MySQL sẽ báo lỗi trùng cột/khóa ngoại).*
 4. **Kiểm tra lại hệ thống:**

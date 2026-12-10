@@ -52,6 +52,7 @@ $st = $pdo->prepare('INSERT IGNORE INTO restaurant_settings (`key`, `value`, `gr
 $st->execute(['auto_release_late_minutes', '30', 'booking']);
 
 // 6. Cập nhật VIP cho một số bàn để có dữ liệu thực tế
-$pdo->exec("UPDATE restaurant_tables SET is_vip = 1, table_fee = 500000.00, vip_privileges = 'Quản gia riêng phục vụ, Khăn nóng ướp tinh dầu hoa hồng, 01 Đĩa trái cây cao cấp, Hoa tươi trên bàn', description = 'Không gian VIP sang trọng, view sông Sài Gòn, cách âm riêng tư' WHERE code LIKE 'VIP%' OR id IN (2, 3)");
+$pdo->exec("UPDATE restaurant_tables SET is_vip = 1, table_fee = 0.00, vip_privileges = 'Quản gia riêng phục vụ, Khăn nóng ướp tinh dầu hoa hồng, 01 Đĩa trái cây cao cấp, Hoa tươi trên bàn', description = 'Không gian VIP sang trọng, view sông Sài Gòn, cách âm riêng tư' WHERE code LIKE 'VIP%' OR id IN (2, 3)");
+$pdo->exec('UPDATE restaurant_tables SET table_fee = 0.00 WHERE table_fee <> 0.00');
 
 echo "Database schema updated successfully!\n";

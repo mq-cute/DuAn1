@@ -1,5 +1,4 @@
--- Default deposit rates for tables without an individually configured rate.
--- Standard: 100,000 VND; VIP: 200,000 VND.
+-- Table fees are disabled; room pricing is configured on rooms.booking_fee.
 UPDATE restaurant_tables
-SET table_fee = CASE WHEN is_vip = 1 THEN 200000.00 ELSE 100000.00 END
+SET table_fee = 0.00
 WHERE table_fee IS NULL OR table_fee <= 0;

@@ -123,7 +123,7 @@ $db->exec(
      SELECT a.id, CONCAT('ROOM-AUTO-', a.id), CASE WHEN a.name LIKE 'Phòng %' THEN a.name ELSE CONCAT('Phòng ', a.name) END,
             'Phòng mặc định theo khu vực ẩm thực.',
             CASE WHEN LOWER(a.name) LIKE '%vip%' THEN 'vip' ELSE 'standard' END,
-            CASE WHEN LOWER(a.name) LIKE '%vip%' THEN 250000.00 ELSE 100000.00 END,
+            CASE WHEN LOWER(a.name) LIKE '%vip%' THEN 250000.00 ELSE 0.00 END,
             1, a.sort_order
      FROM dining_areas a"
 );
