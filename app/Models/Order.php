@@ -577,22 +577,9 @@ final class Order extends BaseModel
                 $roomType = (string) $roomRow['room_type'];
                 $tableFee = Booking::resolveRoomFee($roomType, $roomRow['booking_fee'] ?? null);
             } else {
-                $roomType = !empty($table['is_vip']) ? 'vip' : 'standard';
-                $tableFee = $roomType === 'vip'
-                    ? Booking::resolveTableFee($table['table_fee'] ?? 0, true)
-                    : 0.0;
+                $tableFee = 0.0;
             }
 
-            $snapshotStmt = $this->db->prepare(
-                'SELECT COALESCE(SUM(table_fee_snapshot), 0)
-                 FROM booking_tables
-                 WHERE booking_id = :booking_id'
-            );
-            $snapshotStmt->execute(['booking_id' => $bookingId]);
-            $snapshotFee = (float) $snapshotStmt->fetchColumn();
-            if ($snapshotFee > 0) {
-                $tableFee = $snapshotFee;
-            }
 
             // Fetch pre-ordered dishes
             $dStmt = $this->db->prepare(
@@ -610,14 +597,6 @@ final class Order extends BaseModel
                 $unitPrice = (float) $po['unit_price'];
                 $subtotal += $unitPrice * (int) $po['quantity'];
             }
-            $estimatedFeeTotal = Booking::feeTotalFromEstimate(
-                (float) ($booking['estimated_total'] ?? 0),
-                $subtotal
-            );
-            if ($estimatedFeeTotal !== null) {
-                $tableFee = $estimatedFeeTotal;
-            }
-
             $discount = 0.0;
             $billableSubtotal = $subtotal + $tableFee;
 
@@ -784,16 +763,21 @@ final class Order extends BaseModel
 
         // Chỉ voucher được nhân viên chọn tại hóa đơn mới được áp dụng.
         $ordStmt = $this->db->prepare(
-            'SELECT o.table_fee, o.discount, o.voucher_code,
+            'SELECT o.discount, o.voucher_code, r.room_type, r.booking_fee,
                     v.discount_type, v.discount_value, v.min_order_amount, v.max_discount_amount
              FROM orders o
              LEFT JOIN vouchers v ON v.id = o.voucher_id
+             LEFT JOIN bookings b ON b.id = o.booking_id
+             LEFT JOIN restaurant_tables t ON t.id = o.table_id
+             LEFT JOIN rooms r ON r.id = COALESCE(b.room_id, t.room_id)
              WHERE o.id = :id LIMIT 1'
         );
         $ordStmt->execute(['id' => $orderId]);
         $ordData = $ordStmt->fetch(PDO::FETCH_ASSOC);
 
-        $tableFee = !empty($ordData['table_fee']) ? (float)$ordData['table_fee'] : 0.0;
+        $tableFee = $ordData === false
+            ? 0.0
+            : Booking::resolveRoomFee((string) ($ordData['room_type'] ?? 'standard'), $ordData['booking_fee'] ?? null);
         $discount = !empty($ordData['discount']) ? (float)$ordData['discount'] : 0.0;
         if (!empty($ordData['voucher_code']) && !empty($ordData['discount_type'])) {
             $discount = Voucher::calculateDiscount([
@@ -818,6 +802,7 @@ final class Order extends BaseModel
         $upd = $this->db->prepare(
             'UPDATE orders
              SET total_amount = :food_total,
+                 table_fee = :room_fee,
                  discount = :discount,
                  service_charge = :service_charge,
                  tax = :tax,
@@ -827,6 +812,7 @@ final class Order extends BaseModel
         );
         $upd->execute([
             'food_total' => $foodSubtotal,
+            'room_fee' => $tableFee,
             'discount' => $discount,
             'service_charge' => $serviceCharge,
             'tax' => $tax,

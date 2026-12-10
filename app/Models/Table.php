@@ -75,8 +75,8 @@ final class Table extends BaseModel
     {
         $stmt = $this->db->prepare(
             'INSERT INTO restaurant_tables 
-             (area_id, room_id, code, name, capacity, status, is_active, position_x, position_y, is_vip, table_fee, vip_privileges, description, created_at, updated_at)
-             VALUES (:area_id, :room_id, :code, :name, :capacity, :status, :is_active, :position_x, :position_y, :is_vip, :table_fee, :vip_privileges, :description, NOW(), NOW())'
+             (area_id, room_id, code, name, capacity, status, is_active, position_x, position_y, is_vip, vip_privileges, description, created_at, updated_at)
+             VALUES (:area_id, :room_id, :code, :name, :capacity, :status, :is_active, :position_x, :position_y, :is_vip, :vip_privileges, :description, NOW(), NOW())'
         );
         $stmt->execute([
             'area_id' => (int)$data['area_id'],
@@ -89,7 +89,6 @@ final class Table extends BaseModel
             'position_x' => isset($data['position_x']) ? (int)$data['position_x'] : 50,
             'position_y' => isset($data['position_y']) ? (int)$data['position_y'] : 50,
             'is_vip' => !empty($data['is_vip']) ? 1 : 0,
-            'table_fee' => isset($data['table_fee']) ? (float)$data['table_fee'] : 0.0,
             'vip_privileges' => trim((string)($data['vip_privileges'] ?? '')),
             'description' => trim((string)($data['description'] ?? '')),
         ]);
@@ -114,7 +113,6 @@ final class Table extends BaseModel
                  position_x = :position_x,
                  position_y = :position_y,
                  is_vip = :is_vip,
-                 table_fee = :table_fee,
                  vip_privileges = :vip_privileges,
                  description = :description,
                  updated_at = NOW()
@@ -134,7 +132,6 @@ final class Table extends BaseModel
             'position_x' => isset($data['position_x']) ? (int)$data['position_x'] : 50,
             'position_y' => isset($data['position_y']) ? (int)$data['position_y'] : 50,
             'is_vip' => !empty($data['is_vip']) ? 1 : 0,
-            'table_fee' => isset($data['table_fee']) ? (float)$data['table_fee'] : 0.0,
             'vip_privileges' => trim((string)($data['vip_privileges'] ?? '')),
             'description' => trim((string)($data['description'] ?? '')),
             'id' => $id,

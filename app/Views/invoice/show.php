@@ -259,6 +259,12 @@ $canEdit = $isStaffOrAdmin && !in_array($invStatus, ['cancelled', 'refunded'], t
                     <span>Tổng tiền món &amp; rượu:</span>
                     <strong class="text-on-surface"><?= View::currency($invoice['subtotal']) ?></strong>
                 </div>
+                <?php if ((float) ($invoice['room_fee'] ?? 0) > 0): ?>
+                    <div class="flex justify-between">
+                        <span>Phí phòng<?= ($invoice['booking_room_type'] ?? '') === 'vip' ? ' VIP' : '' ?>:</span>
+                        <strong class="text-on-surface"><?= View::currency((int) round((float) $invoice['room_fee'])) ?></strong>
+                    </div>
+                <?php endif; ?>
                 <div class="flex justify-between">
                     <span>Phí dịch vụ:</span>
                     <strong class="text-on-surface"><?= View::currency($invoice['service_charge']) ?></strong>

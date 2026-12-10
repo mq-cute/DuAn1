@@ -181,6 +181,7 @@ final class Invoice extends BaseModel
                     b.user_id AS booking_user_id, b.customer_name AS booking_customer_name,
                     COALESCE(b.deposit_amount, 0) AS booking_deposit_amount,
                     b.deposit_received_at AS booking_deposit_received_at,
+                    r.room_type AS booking_room_type, r.booking_fee AS booking_room_fee,
                     b.customer_email AS booking_customer_email, b.customer_phone AS booking_customer_phone,
                     t.code AS table_code, t.name AS table_name, a.name AS area_name,
                     u.name AS cashier_name, u.phone AS cashier_phone
@@ -188,6 +189,7 @@ final class Invoice extends BaseModel
              INNER JOIN orders o ON o.id = i.order_id
              LEFT JOIN bookings b ON b.id = o.booking_id
              INNER JOIN restaurant_tables t ON t.id = o.table_id
+             LEFT JOIN rooms r ON r.id = COALESCE(b.room_id, t.room_id)
              INNER JOIN dining_areas a ON a.id = t.area_id
              LEFT JOIN payments p ON p.invoice_id = i.id
              LEFT JOIN users u ON u.id = p.received_by
@@ -200,6 +202,10 @@ final class Invoice extends BaseModel
         if ($invoice === false) {
             return null;
         }
+        $invoice['room_fee'] = Booking::resolveRoomFee(
+            (string) ($invoice['booking_room_type'] ?? 'standard'),
+            $invoice['booking_room_fee'] ?? null
+        );
 
         // Fetch order items
         $itemStmt = $this->db->prepare(
@@ -307,6 +313,7 @@ final class Invoice extends BaseModel
             'discount' => $discount,
             'voucherCode' => $voucher['code'] ?? null,
             'tableFee' => $tableFee,
+            'roomFeeLabel' => 'Phí phòng',
             'serviceCharge' => $serviceCharge,
             'tax' => $tax,
             'grandTotal' => $grandTotal,
@@ -742,32 +749,24 @@ final class Invoice extends BaseModel
 
     private function roomAwareTableFee(array $order): float
     {
-        $tableFee = (float) ($order['table_fee'] ?? 0);
-        if (empty($order['booking_id'])) {
-            return $tableFee;
-        }
-
         $statement = $this->db->prepare(
-            'SELECT b.estimated_total,
-                    COALESCE(SUM(bd.unit_price * bd.quantity), 0) AS preorder_subtotal
-             FROM bookings b
-             LEFT JOIN booking_details bd ON bd.booking_id = b.id
-             WHERE b.id = :booking_id
-             GROUP BY b.id'
+            'SELECT r.room_type, r.booking_fee
+             FROM restaurant_tables t
+             LEFT JOIN rooms r ON r.id = COALESCE(
+                 (SELECT b.room_id FROM bookings b WHERE b.id = :booking_id), t.room_id
+             )
+             WHERE t.id = :table_id LIMIT 1'
         );
-        $statement->execute(['booking_id' => (int) $order['booking_id']]);
-        $booking = $statement->fetch(PDO::FETCH_ASSOC);
-        if ($booking !== false) {
-            $estimatedFeeTotal = Booking::feeTotalFromEstimate(
-                (float) ($booking['estimated_total'] ?? 0),
-                (float) ($booking['preorder_subtotal'] ?? 0)
-            );
-            if ($estimatedFeeTotal !== null) {
-                return $estimatedFeeTotal;
-            }
+        $statement->execute([
+            'booking_id' => (int) ($order['booking_id'] ?? 0),
+            'table_id' => (int) ($order['table_id'] ?? 0),
+        ]);
+        $room = $statement->fetch(PDO::FETCH_ASSOC);
+        if ($room === false) {
+            return 0.0;
         }
 
-        return $tableFee;
+        return Booking::resolveRoomFee((string) ($room['room_type'] ?? 'standard'), $room['booking_fee'] ?? null);
     }
 
     public function updateOrderVoucher(int $orderId, string $code): void
