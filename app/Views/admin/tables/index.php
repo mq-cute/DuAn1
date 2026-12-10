@@ -58,7 +58,6 @@ foreach ($allTables as $t) {
                         case 'area_deleted': echo 'Đã xóa khu vực thành công.'; break;
                         case 'area_has_tables': echo 'Không thể xóa khu vực đang chứa bàn ăn! Vui lòng chuyển hoặc xóa các bàn trước.'; break;
                         case 'status_updated': echo 'Đã cập nhật trạng thái bàn.'; break;
-                        case 'vip_updated': echo 'Cập nhật đặc quyền VIP và giá phụ thu thành công.'; break;
                         case 'invalid_csrf': echo 'Yêu cầu không hợp lệ (hết phiên bảo mật).'; break;
                         default: echo View::escape($message); break;
                     }
@@ -143,6 +142,7 @@ foreach ($allTables as $t) {
                             <label class="col-span-1 text-center text-xs"><input type="checkbox" name="is_active" value="1" <?= (int) $room['is_active'] === 1 ? 'checked' : '' ?>></label>
                             <button class="col-span-1 text-xs font-bold text-admin-navy" type="submit">Lưu</button>
                         </form>
+                        <p class="px-2 text-[11px] text-slate-500">Phí sử dụng phòng: <strong><?= View::currency($room['booking_fee'] ?? 0) ?></strong></p>
                     <?php endforeach; ?>
                     <?php if (($rooms ?? []) === []): ?><p class="text-xs text-slate-500">Chưa có phòng.</p><?php endif; ?>
                 </div>
@@ -281,7 +281,7 @@ foreach ($allTables as $t) {
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <?php foreach ($allTables as $t): ?>
                                 <?php if (!in_array($t['code'], ['VIP-01', 'VIP-02'], true)) continue; ?>
-                                <?php $st = $t['status']; $fee = (float)($t['table_fee'] ?? 0); ?>
+                                <?php $st = $t['status']; ?>
                                 <div class="table-card p-5 rounded-2xl border-2 transition-all cursor-pointer relative bg-white text-slate-800 border-slate-200 hover:border-gold hover:shadow-lg"
                                      onclick="selectAdminTable(<?= htmlspecialchars(json_encode($t), ENT_QUOTES, 'UTF-8') ?>)"
                                      id="card-table-<?= (int)$t['id'] ?>">
@@ -297,10 +297,6 @@ foreach ($allTables as $t) {
                                     <div class="flex items-center justify-between gap-3 text-xs">
                                         <span class="font-semibold text-slate-700"><?= View::escape($t['name']) ?></span>
                                         <strong class="whitespace-nowrap"><?= (int)$t['capacity'] ?> khách</strong>
-                                    </div>
-                                    <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                                        <span class="text-gold-dark font-bold">Phụ thu: <?= $fee > 0 ? View::currency((string)(int)$fee) : 'Miễn phí' ?></span>
-                                        <span class="text-slate-500 underline">Xem chi tiết &rarr;</span>
                                     </div>
                                 </div>
                             <?php endforeach; ?>
@@ -423,7 +419,6 @@ foreach ($allTables as $t) {
                             if (!str_starts_with($t['code'], 'VIP-') && !str_starts_with($t['code'], 'BAR-') && !str_starts_with($t['code'], 'LOUNGE-')) continue;
                             if ($t['code'] === 'VIP-01' || $t['code'] === 'VIP-02') continue; // Đã ở tầng 1
                             $st = $t['status'];
-                            $fee = !empty($t['table_fee']) ? (float)$t['table_fee'] : 0;
                         ?>
                             <div class="table-card p-4 rounded-2xl border-2 transition-all cursor-pointer bg-white text-slate-800 border-slate-200 hover:border-gold hover:shadow-md"
                                  onclick="selectAdminTable(<?= htmlspecialchars(json_encode($t), ENT_QUOTES, 'UTF-8') ?>)"
@@ -472,10 +467,6 @@ foreach ($allTables as $t) {
                     <div class="flex justify-between py-1 border-b border-slate-50">
                         <span class="text-slate-400">Khu vực:</span>
                         <strong id="panelTableArea" class="text-slate-800">Sảnh Hoàng Gia</strong>
-                    </div>
-                    <div class="flex justify-between py-1 border-b border-slate-50">
-                        <span class="text-slate-400">Phụ thu dịch vụ:</span>
-                        <strong id="panelTableFee" class="text-gold font-bold">500.000 ₫</strong>
                     </div>
                     <div class="py-1">
                         <span class="text-slate-400 block mb-1">Đặc quyền ưu đãi riêng:</span>
@@ -556,7 +547,6 @@ foreach ($allTables as $t) {
             <div class="flex items-center justify-between">
                 <div>
                     <h3 class="font-headline font-bold text-lg text-slate-900">Danh Sách Toàn Bộ Bàn Ăn (Restaurant Tables)</h3>
-                    <p class="text-xs text-slate-500">Tạo mới, chỉnh sửa thông tin, giá phụ thu VIP và xóa bàn ăn khỏi hệ thống.</p>
                 </div>
                 <button type="button" onclick="openAddTableModal()" class="px-4 py-2 rounded-xl bg-admin-navy text-gold text-xs font-bold hover:bg-slate-800 transition flex items-center gap-1.5">
                     <span class="material-symbols-outlined text-[16px]">add</span>
@@ -573,7 +563,6 @@ foreach ($allTables as $t) {
                             <th class="py-3 px-4">KHU VỰC</th>
                             <th class="py-3 px-4">SỨC CHỨA</th>
                             <th class="py-3 px-4">LOẠI BÀN</th>
-                            <th class="py-3 px-4">PHỤ THU</th>
                             <th class="py-3 px-4">TRẠNG THÁI</th>
                             <th class="py-3 px-4 text-right">THAO TÁC</th>
                         </tr>
@@ -581,7 +570,6 @@ foreach ($allTables as $t) {
                     <tbody class="divide-y divide-slate-100">
                         <?php foreach ($allTables as $t): 
                             $st = $t['status'];
-                            $fee = !empty($t['table_fee']) ? (float)$t['table_fee'] : 0;
                         ?>
                             <tr class="hover:bg-slate-50 transition">
                                 <td class="py-3 px-4 font-mono font-bold text-slate-900"><?= View::escape($t['code']) ?></td>
@@ -594,9 +582,6 @@ foreach ($allTables as $t) {
                                     <?php else: ?>
                                         <span class="text-slate-400 text-xs">Tiêu chuẩn</span>
                                     <?php endif; ?>
-                                </td>
-                                <td class="py-3 px-4 font-bold text-gold-dark whitespace-nowrap">
-                                    <?= $fee > 0 ? View::currency((string)(int)$fee) : '0 ₫' ?>
                                 </td>
                                 <td class="py-3 px-4 whitespace-nowrap">
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap <?= $statusConfig[$st]['badge'] ?? 'bg-slate-100 text-slate-700' ?>">
@@ -624,7 +609,6 @@ foreach ($allTables as $t) {
             <div class="flex items-center justify-between">
                 <div>
                     <h3 class="font-headline font-bold text-lg text-slate-900">Danh Sách Khu Vực (Dining Areas)</h3>
-                    <p class="text-xs text-slate-500">Quản lý các sảnh tiệc, ban công sân vườn, phòng VIP độc lập của nhà hàng.</p>
                 </div>
                 <button type="button" onclick="openAddAreaModal()" class="px-4 py-2 rounded-xl bg-admin-navy text-gold text-xs font-bold hover:bg-slate-800 transition flex items-center gap-1.5">
                     <span class="material-symbols-outlined text-[16px]">domain_add</span>
@@ -717,8 +701,6 @@ foreach ($allTables as $t) {
                     <label for="addIsVip" class="font-bold text-slate-800">ĐẶT LÀ BÀN VIP / PHÒNG ĐẶC BIỆT</label>
                 </div>
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">PHÍ PHỤ THU VIP (VNĐ)</label>
-                    <input type="number" name="table_fee" step="10000" min="0" value="0" placeholder="0" class="w-full p-2 bg-white border border-slate-200 rounded-lg font-bold text-gold-dark">
                 </div>
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">ĐẶC QUYỀN ƯU ĐÃI RIÊNG</label>
@@ -787,8 +769,6 @@ foreach ($allTables as $t) {
                     <label for="editIsVip" class="font-bold text-slate-800">ĐẶT LÀ BÀN VIP / PHÒNG ĐẶC BIỆT</label>
                 </div>
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">PHÍ PHỤ THU VIP (VNĐ)</label>
-                    <input type="number" id="editTableFee" name="table_fee" step="10000" min="0" class="w-full p-2 bg-white border border-slate-200 rounded-lg font-bold text-gold-dark">
                 </div>
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">ĐẶC QUYỀN ƯU ĐÃI RIÊNG</label>
@@ -945,9 +925,6 @@ foreach ($allTables as $t) {
             </div>
 
             <div>
-                <label class="block font-bold text-slate-700 mb-1">PHÍ PHỤ THU BÀN / PHÒNG (VNĐ)</label>
-                <input type="number" id="modalTableFee" name="table_fee" step="10000" min="0" placeholder="VD: 500000"
-                       class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-gold-dark">
                 <span class="text-[11px] text-slate-400 mt-1 block">Chi phí này sẽ tự động tính vào hóa đơn khi mở bàn VIP.</span>
             </div>
 
@@ -1024,9 +1001,7 @@ function selectAdminTable(table) {
     document.getElementById('panelTableCode').innerText = 'Bàn ' + table.code;
     document.getElementById('panelTableArea').innerText = table.area_name || 'Khu vực chung';
     document.getElementById('panelTableCap').innerText = table.capacity + ' Khách';
-    
-    const fee = parseFloat(table.table_fee || 0);
-    document.getElementById('panelTableFee').innerText = fee > 0 ? (new Intl.NumberFormat('vi-VN').format(fee) + ' ₫') : 'Miễn phí';
+    document.getElementById('panelTableFee').innerText = 'Khong thu phi ban';
     document.getElementById('panelTablePrivileges').innerText = table.vip_privileges || (table.is_vip ? 'Đặc quyền phòng VIP biệt lập, quản gia phục vụ riêng.' : 'Tiêu chuẩn phục vụ thượng hạng.');
     
     // Badge trạng thái
@@ -1184,7 +1159,6 @@ function openEditTableModal(table) {
     document.getElementById('editTableAreaId').value = table.area_id;
     document.getElementById('editTableCap').value = table.capacity;
     document.getElementById('editIsVip').checked = !!parseInt(table.is_vip);
-    document.getElementById('editTableFee').value = parseFloat(table.table_fee || 0);
     document.getElementById('editTablePrivileges').value = table.vip_privileges || '';
     document.getElementById('editTableDesc').value = table.description || '';
     document.getElementById('editTableModal').classList.remove('hidden');

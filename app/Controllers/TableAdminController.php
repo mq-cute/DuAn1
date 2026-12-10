@@ -222,7 +222,6 @@ final class TableAdminController extends Controller
             'position_x' => (int)($_POST['position_x'] ?? 50),
             'position_y' => (int)($_POST['position_y'] ?? 50),
             'is_vip' => !empty($_POST['is_vip']) ? 1 : 0,
-            'table_fee' => (float)($_POST['table_fee'] ?? 0.0),
             'vip_privileges' => trim((string)($_POST['vip_privileges'] ?? '')),
             'description' => trim((string)($_POST['description'] ?? '')),
         ]);
@@ -267,7 +266,6 @@ final class TableAdminController extends Controller
             'position_x' => (int)($_POST['position_x'] ?? 50),
             'position_y' => (int)($_POST['position_y'] ?? 50),
             'is_vip' => !empty($_POST['is_vip']) ? 1 : 0,
-            'table_fee' => (float)($_POST['table_fee'] ?? 0.0),
             'vip_privileges' => trim((string)($_POST['vip_privileges'] ?? '')),
             'description' => trim((string)($_POST['description'] ?? '')),
         ]);
@@ -375,15 +373,13 @@ final class TableAdminController extends Controller
 
         $tableId = (int)$id;
         $isVip = !empty($_POST['is_vip']) ? 1 : 0;
-        $tableFee = isset($_POST['table_fee']) ? (float)$_POST['table_fee'] : 0.0;
         $vipPrivileges = trim((string)($_POST['vip_privileges'] ?? ''));
         $desc = trim((string)($_POST['description'] ?? ''));
 
         $db = Database::connection();
-        $stmt = $db->prepare("UPDATE restaurant_tables SET is_vip = :is_vip, table_fee = :fee, vip_privileges = :priv, description = :desc, updated_at = NOW() WHERE id = :id");
+        $stmt = $db->prepare("UPDATE restaurant_tables SET is_vip = :is_vip, vip_privileges = :priv, description = :desc, updated_at = NOW() WHERE id = :id");
         $stmt->execute([
             'is_vip' => $isVip,
-            'fee' => $tableFee,
             'priv' => $vipPrivileges,
             'desc' => $desc,
             'id' => $tableId,

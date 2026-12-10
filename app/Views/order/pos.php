@@ -413,7 +413,7 @@ $formatCurrency = static fn (mixed $amount): string => View::currency(
                                     <span class="shrink-0 text-right font-semibold text-on-surface"><?= $formatCurrency($activePrebill['subtotal'] ?? ($activeOrder['subtotal'] ?? 0)) ?></span>
                                 </div>
                                 <?php if ((float) ($activePrebill['tableFee'] ?? 0) > 0): ?>
-                                    <div class="flex items-start justify-between gap-3"><span>Phí bàn/phòng:</span><span class="shrink-0 text-right font-semibold text-on-surface"><?= $formatCurrency($activePrebill['tableFee'] ?? 0) ?></span></div>
+                                    <div class="flex items-start justify-between gap-3"><span>Phí phòng:</span><span class="shrink-0 text-right font-semibold text-on-surface"><?= $formatCurrency($activePrebill['tableFee'] ?? 0) ?></span></div>
                                 <?php endif; ?>
                                 <?php if ((float) ($activePrebill['discount'] ?? 0) > 0): ?>
                                     <div class="flex items-start justify-between gap-3 text-secondary"><span class="min-w-0 break-words">Voucher <?= View::escape($activePrebill['voucherCode'] ?? '') ?>:</span><span class="shrink-0 text-right font-bold">-<?= $formatCurrency($activePrebill['discount'] ?? 0) ?></span></div>

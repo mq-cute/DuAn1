@@ -15,34 +15,28 @@ final class Booking extends BaseModel
 
     public static function resolveTableFee(float|string|null $configuredFee, bool $isVip): float
     {
-        $fee = (float) $configuredFee;
-
-        return $fee > 0 ? $fee : ($isVip ? 200000.0 : 100000.0);
+        return 0.0;
     }
 
     public static function resolveTableFees(array $tables): array
     {
-        return array_map(
-            static fn(array $table): float => self::resolveTableFee(
-                $table['table_fee'] ?? 0,
-                !empty($table['is_vip'])
-            ),
-            $tables
-        );
+        return array_fill(0, count($tables), 0.0);
     }
 
     public static function resolveRoomFee(string $roomType, float|string|null $configuredFee = null): float
     {
-        if ($roomType !== 'vip') {
-            return 0.0;
+        if ($configuredFee !== null) {
+            return max(0.0, (float) $configuredFee);
         }
 
-        return $configuredFee === null ? 250000.0 : max(0.0, (float) $configuredFee);
+        return $roomType === 'vip' ? 250000.0 : 100000.0;
     }
 
-    public static function calculateDepositAmount(float $tableFeeTotal, float $roomFee, float $foodSubtotal): float
+    public static function calculateDepositAmount(string $roomType, float $roomFee, float $foodSubtotal): float
     {
-        return round((max(0.0, $tableFeeTotal) + max(0.0, $roomFee) + max(0.0, $foodSubtotal)) * 0.25);
+        $roomFee = max(0.0, $roomFee);
+        $foodSubtotal = max(0.0, $foodSubtotal);
+        return round(($roomFee + $foodSubtotal) * 0.25);
     }
 
     public static function feeTotalFromEstimate(float $estimatedTotal, float $foodSubtotal): ?float
@@ -62,7 +56,7 @@ final class Booking extends BaseModel
         $isNearTerm = $start <= $now->modify('+' . self::DURATION_MINUTES . ' minutes');
 
         $statement = $this->db->prepare(
-            'SELECT t.id, t.code, t.name, t.capacity, t.status, t.is_vip, t.table_fee,
+            'SELECT t.id, t.code, t.name, t.capacity, t.status, t.is_vip,
                     t.room_id, r.name AS room_name, r.code AS room_code,
                     a.id AS area_id, a.name AS area_name
              FROM restaurant_tables t
@@ -153,7 +147,7 @@ final class Booking extends BaseModel
 
         $tableRows = $this->db->query(
             'SELECT t.id, t.room_id, t.area_id, t.code, t.name, t.capacity,
-                    t.status, t.is_active, t.is_vip, t.table_fee, t.description
+                    t.status, t.is_active, t.is_vip, t.description
              FROM restaurant_tables t
              WHERE t.room_id IS NOT NULL
              ORDER BY t.capacity ASC, t.code ASC'
@@ -258,7 +252,6 @@ final class Booking extends BaseModel
 
                 $table['is_available'] = $isAvailable;
                 $table['unavailable_reason'] = $reason;
-                $table['table_fee_resolved'] = self::resolveTableFee($table['table_fee'] ?? 0, !empty($table['is_vip']));
                 $enrichedTables[] = $table;
             }
 
@@ -356,7 +349,7 @@ final class Booking extends BaseModel
             $tables = [];
             $tableStatement = $this->db->prepare(
                 'SELECT t.id, t.area_id, t.room_id, t.capacity, t.status, t.is_active,
-                        t.is_vip, t.table_fee, r.is_active AS room_is_active,
+                        t.is_vip, r.is_active AS room_is_active,
                         r.room_type AS room_type, r.booking_fee AS room_booking_fee
                  FROM restaurant_tables t
                  LEFT JOIN rooms r ON r.id = t.room_id
@@ -443,8 +436,6 @@ final class Booking extends BaseModel
                 (string) ($tables[0]['room_type'] ?? 'standard'),
                 $tables[0]['room_booking_fee'] ?? 0
             );
-            $tableFees = self::resolveTableFees($tables);
-            $tableFeeTotal = array_sum($tableFees);
 
             $orderableDishes = $this->lockOrderableDishes(array_keys($cart));
             if (count($orderableDishes) !== count($cart)) {
@@ -455,9 +446,9 @@ final class Booking extends BaseModel
             foreach ($cart as $dishId => $quantity) {
                 $foodSubtotal += (float) $orderableDishes[(int) $dishId]['price'] * (int) $quantity;
             }
-            $estimatedTotal = $tableFeeTotal + $roomFee + $foodSubtotal;
+            $estimatedTotal = $roomFee + $foodSubtotal;
             $depositAmount = !empty($booking['pay_deposit'])
-                ? self::calculateDepositAmount($tableFeeTotal, $roomFee, $foodSubtotal)
+                ? self::calculateDepositAmount((string) ($tables[0]['room_type'] ?? 'standard'), $roomFee, $foodSubtotal)
                 : 0.0;
 
             $insertBooking = $this->db->prepare(
@@ -507,7 +498,7 @@ final class Booking extends BaseModel
                 $bookingTableStatement->execute([
                     'booking_id' => $bookingId,
                     'table_id' => (int) $table['id'],
-                    'table_fee_snapshot' => $tableFees[$index] + ($index === 0 ? $roomFee : 0.0),
+                    'table_fee_snapshot' => 0.0,
                 ]);
             }
 
@@ -623,7 +614,7 @@ final class Booking extends BaseModel
                        b.deposit_received_at, b.estimated_total,
                        b.room_id, r.name AS room_name, r.room_type AS room_type,
                        b.created_at, t.id AS table_id, t.code AS table_code,
-                       t.name AS table_name, t.table_fee, t.is_vip, a.name AS area_name,
+                       t.name AS table_name, t.is_vip, a.name AS area_name,
                        EXISTS(
                            SELECT 1 FROM orders o
                            WHERE o.booking_id = b.id AND o.status <> \'cancelled\'
@@ -653,7 +644,7 @@ final class Booking extends BaseModel
     {
         $statement = $this->db->prepare(
             'SELECT b.*, t.code AS table_code, t.name AS table_name,
-                    t.table_fee, t.is_vip, a.name AS area_name,
+                    t.is_vip, a.name AS area_name,
                     r.name AS room_name, r.room_type AS room_type, r.booking_fee AS room_booking_fee
              FROM bookings b
              LEFT JOIN restaurant_tables t ON t.id = b.table_id
@@ -808,7 +799,7 @@ final class Booking extends BaseModel
     {
         $statement = $this->db->prepare(
             'SELECT t.id, t.code, t.name, t.capacity, t.status,
-                    COALESCE(bt.table_fee_snapshot, t.table_fee) AS table_fee_snapshot
+                    0.00 AS table_fee_snapshot
              FROM booking_tables bt
              INNER JOIN restaurant_tables t ON t.id = bt.table_id
              WHERE bt.booking_id = :booking_id
@@ -822,9 +813,7 @@ final class Booking extends BaseModel
 
         $statement = $this->db->prepare(
             'SELECT t.id, t.code, t.name, t.capacity, t.status,
-                    CASE WHEN t.table_fee > 0 THEN t.table_fee
-                         ELSE (CASE WHEN t.is_vip = 1 THEN 200000 ELSE 100000 END)
-                    END AS table_fee_snapshot
+                    0.00 AS table_fee_snapshot
              FROM bookings b
              INNER JOIN restaurant_tables t ON t.id = b.table_id
              WHERE b.id = :booking_id'
@@ -1138,7 +1127,7 @@ final class Booking extends BaseModel
             // Lock destination rows in a stable order so two concurrent transfers
             // cannot claim the same table based on a stale floor-plan snapshot.
             $tableStmt = $this->db->prepare(
-                'SELECT id, room_id, area_id, capacity, status, is_active, table_fee, is_vip
+                'SELECT id, room_id, area_id, capacity, status, is_active, is_vip
                  FROM restaurant_tables WHERE id = :id FOR UPDATE'
             );
             $lockedTables = [];
@@ -1175,7 +1164,6 @@ final class Booking extends BaseModel
                 $roomId = (int)$table['room_id'];
                 $areaId = (int)$table['area_id'];
                 $capacity += (int)$table['capacity'];
-                $newFee += self::resolveTableFee($table['table_fee'] ?? 0, !empty($table['is_vip']));
 
                 $conflict = $this->db->prepare(
                     'SELECT b.id
@@ -1208,17 +1196,6 @@ final class Booking extends BaseModel
                 throw new DomainException('room_mismatch');
             }
             foreach ($oldTableIds as $oldTableId) {
-                $oldStmt = $this->db->prepare(
-                    'SELECT table_fee, is_vip FROM restaurant_tables WHERE id = :id'
-                );
-                $oldStmt->execute(['id' => $oldTableId]);
-                $oldTable = $oldStmt->fetch(\PDO::FETCH_ASSOC);
-                if ($oldTable) {
-                    $oldFee += self::resolveTableFee(
-                        $oldTable['table_fee'] ?? 0,
-                        !empty($oldTable['is_vip'])
-                    );
-                }
             }
 
             $activeOrderCheck = $this->db->prepare(
@@ -1259,14 +1236,10 @@ final class Booking extends BaseModel
                  VALUES (:booking_id, :table_id, :table_fee)'
             );
             foreach ($newTableIds as $tableId) {
-                $table = $lockedTables[$tableId];
                 $insert->execute([
                     'booking_id' => $bookingId,
                     'table_id' => $tableId,
-                    'table_fee' => self::resolveTableFee(
-                        $table['table_fee'] ?? 0,
-                        !empty($table['is_vip'])
-                    ),
+                    'table_fee' => 0.0,
                 ]);
             }
 
@@ -1444,10 +1417,9 @@ final class Booking extends BaseModel
             $tableId = $tableIds[0];
 
             $tableLock = $this->db->prepare(
-                'SELECT id, room_id, status, is_active, table_fee, is_vip
+                'SELECT id, room_id, status, is_active, is_vip
                  FROM restaurant_tables WHERE id = :id FOR UPDATE'
             );
-            $fallbackTableFee = 0.0;
             foreach ($tableIds as $lockedTableId) {
                 $tableLock->execute(['id' => $lockedTableId]);
                 $table = $tableLock->fetch(\PDO::FETCH_ASSOC);
@@ -1461,10 +1433,6 @@ final class Booking extends BaseModel
                 ) {
                     throw new DomainException('table_busy');
                 }
-                $fallbackTableFee += self::resolveTableFee(
-                    $table['table_fee'] ?? 0,
-                    !empty($table['is_vip'])
-                );
             }
 
             $ordCheck = $this->db->prepare(
@@ -1482,11 +1450,6 @@ final class Booking extends BaseModel
                 return ['order_id' => (int) $existingOrderId, 'table_id' => $tableId];
             }
 
-            $feeStmt = $this->db->prepare(
-                'SELECT COALESCE(SUM(table_fee_snapshot), 0) FROM booking_tables WHERE booking_id = :bid'
-            );
-            $feeStmt->execute(['bid' => $bookingId]);
-            $snapshotFee = (float) $feeStmt->fetchColumn();
             if (!empty($booking['room_id'])) {
                 $roomStmt = $this->db->prepare('SELECT room_type, booking_fee FROM rooms WHERE id = :id LIMIT 1');
                 $roomStmt->execute(['id' => (int) $booking['room_id']]);
@@ -1517,12 +1480,7 @@ final class Booking extends BaseModel
             foreach ($items as $item) {
                 $foodTotal += (float) $item['unit_price'] * (int) $item['quantity'];
             }
-            $estimatedFeeTotal = self::feeTotalFromEstimate(
-                (float) ($booking['estimated_total'] ?? 0),
-                $foodTotal
-            );
-            $tableFee = $estimatedFeeTotal
-                ?? ($snapshotFee > 0 ? $snapshotFee : $fallbackTableFee + $fallbackRoomFee);
+            $tableFee = $fallbackRoomFee;
             $subtotal = $foodTotal + $tableFee;
             $discount = 0.0;
             $billableSubtotal = $subtotal;

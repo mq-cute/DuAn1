@@ -167,6 +167,11 @@ final class InvoicePdfService
         $commands[] = "0.2 0.2 0.2 rg";
         $commands[] = "/F1 9 Tf";
         $commands[] = "340 $summaryY Td (Tien thuc don:) Tj 120 0 Td (" . self::escapePdf(number_format($subtotal, 0, ',', '.') . ' d') . ") Tj";
+        $roomFee = (float) ($invoice['room_fee'] ?? 0);
+        if ($roomFee > 0) {
+            $roomLabel = ($invoice['booking_room_type'] ?? '') === 'vip' ? 'Phi phong VIP:' : 'Phi phong:';
+            $commands[] = "-120 -15 Td (" . $roomLabel . ") Tj 120 0 Td (" . self::escapePdf(number_format($roomFee, 0, ',', '.') . ' d') . ") Tj";
+        }
         $commands[] = "-120 -15 Td (Giam gia / Voucher:) Tj 120 0 Td (-" . self::escapePdf(number_format($discount, 0, ',', '.') . ' d') . ") Tj";
         $commands[] = "-120 -15 Td (Phi phuc vu (5%):) Tj 120 0 Td (" . self::escapePdf(number_format($serviceCharge, 0, ',', '.') . ' d') . ") Tj";
         $commands[] = "-120 -15 Td (Thue VAT (8%):) Tj 120 0 Td (" . self::escapePdf(number_format($tax, 0, ',', '.') . ' d') . ") Tj";

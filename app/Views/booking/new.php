@@ -20,32 +20,22 @@ foreach ($items as $item) {
     }
 }
 $preselectedRoomId = (int) ($input['room_id'] ?? 0);
-$preselectedTableIds = array_map('intval', $input['table_ids'] ?? []);
-$initialTableFee = 0.0;
 $initialRoomFee = 0.0;
+$initialRoomType = 'standard';
 foreach ($rooms as $room) {
     if ((int) $room['room_id'] !== $preselectedRoomId) {
         continue;
     }
 
-    foreach ($room['tables'] as $table) {
-        if (
-            !empty($table['is_available'])
-            && in_array((int) $table['id'], $preselectedTableIds, true)
-        ) {
-            $initialTableFee += (float) ($table['table_fee_resolved'] ?? 0);
-        }
-    }
-    if ($initialTableFee > 0) {
-        $initialRoomFee = Booking::resolveRoomFee(
-            (string) ($room['room_type'] ?? 'standard'),
-            $room['booking_fee'] ?? null
-        );
-    }
+    $initialRoomType = (string) ($room['room_type'] ?? 'standard');
+    $initialRoomFee = Booking::resolveRoomFee(
+        (string) ($room['room_type'] ?? 'standard'),
+        $room['booking_fee'] ?? null
+    );
     break;
 }
-$initialEstimatedTotal = $initialTableFee + $initialRoomFee + $preorderSubtotal;
-$initialDepositAmount = Booking::calculateDepositAmount($initialTableFee, $initialRoomFee, $preorderSubtotal);
+$initialEstimatedTotal = $initialRoomFee + $preorderSubtotal;
+$initialDepositAmount = Booking::calculateDepositAmount($initialRoomType, $initialRoomFee, $preorderSubtotal);
 ?>
 <section class="page-heading">
     <p class="eyebrow">RÉSERVATION · L'EXPÉRIENCE</p>
@@ -188,13 +178,11 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialTableFee, $initi
                                 $tableId = (int) $table['id'];
                                 $isAvailable = !empty($table['is_available']);
                                 $reason = (string) ($table['unavailable_reason'] ?? '');
-                                $tableFee = (float) ($table['table_fee_resolved'] ?? 0);
                                 $isChecked = $isAvailable && in_array($tableId, $input['table_ids'], true);
                                 ?>
                                 <label class="available-table table-option<?= $isAvailable ? '' : ' is-unavailable' ?>"
                                        data-room-id="<?= $roomId ?>"
                                        data-capacity="<?= (int) $table['capacity'] ?>"
-                                       data-table-fee="<?= (int) round($tableFee) ?>"
                                        data-table-label="<?= View::escape($table['name'] . ' (' . (int) $table['capacity'] . ' chỗ)') ?>">
                                     <input type="checkbox"
                                            name="table_ids[]"
@@ -207,7 +195,6 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialTableFee, $initi
                                         <span class="table-code"><?= View::escape($table['code']) ?></span>
                                         <strong><?= View::escape($table['name']) ?></strong>
                                         <span class="table-cap-tag">Bàn <?= (int) $table['capacity'] ?> chỗ</span>
-                                        <span class="table-fee-tag">Phí bàn: <?= View::currency((int) round($tableFee)) ?></span>
                                         <span class="table-status-badge <?= $isAvailable ? 'is-open' : 'is-busy' ?>">
                                             <?= $isAvailable ? 'Còn trống' : 'Không khả dụng' ?>
                                         </span>
@@ -226,7 +213,6 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialTableFee, $initi
                         </div>
                         <div>
                             Sức chứa: <strong id="selected-capacity-ratio">0 / <?= (int) $input['number_of_guests'] ?> khách</strong>
-                            · Phí bàn: <strong id="selected-table-fee">0 ₫</strong>
                             · Phí phòng (<span id="selected-room-type-label">—</span>): <strong id="selected-room-fee">0 ₫</strong>
                         </div>
                         <div class="multi-table-summary-hint" id="capacity-hint">
@@ -279,12 +265,8 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialTableFee, $initi
             </section>
 
             <section class="booking-step booking-cost-summary">
-                <div class="step-heading"><span>05</span><div><h2>Tóm tắt chi phí đặt bàn</h2><p>Phí bàn tính theo từng bàn đã chọn; phí phòng chỉ tính một lần nếu chọn phòng VIP.</p></div></div>
+                <div class="step-heading"><span>05</span><div><h2>Tóm tắt chi phí đặt bàn</h2><p>Bàn không thu phụ thu. Phí phòng VIP 250.000đ là khoản phí sử dụng phòng VIP; phòng khác áp dụng mức phí đã cấu hình.</p></div></div>
                 <dl class="booking-cost-list">
-                    <div>
-                        <dt>Phí bàn đã chọn</dt>
-                        <dd id="summary-table-fee"><?= View::currency((int) round($initialTableFee)) ?></dd>
-                    </div>
                     <div>
                         <dt>Phí phòng (<span id="summary-room-type">Chưa chọn phòng</span>)</dt>
                         <dd id="summary-room-fee"><?= View::currency((int) round($initialRoomFee)) ?></dd>
@@ -298,7 +280,7 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialTableFee, $initi
                         <dd id="summary-estimated-total"><?= View::currency((int) round($initialEstimatedTotal)) ?></dd>
                     </div>
                     <div>
-                        <dt>Tiền đặt cọc (25% tổng dự kiến)</dt>
+                        <dt>Tiền đặt cọc</dt>
                         <dd id="summary-deposit-amount"><?= View::currency((int) round($initialDepositAmount)) ?></dd>
                     </div>
                 </dl>
@@ -333,8 +315,6 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialTableFee, $initi
     const partyTableRule = document.getElementById('party-table-rule');
     const submitButtons = document.querySelectorAll('.booking-submit button[type="submit"]');
     let activeRoomFee = 0;
-    let activeTableFee = 0;
-    let activeSelectedCount = 0;
     let activeRoomTypeLabel = '—';
 
     if (!roomStep || !tableStep || !roomInput) {
@@ -381,19 +361,17 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialTableFee, $initi
     }
 
     function updateCostSummary() {
-        const selectedRoomFee = activeSelectedCount > 0 ? activeRoomFee : 0;
-        const estimatedTotal = activeTableFee + selectedRoomFee + foodSubtotal;
+        const selectedRoomFee = Number(roomInput.value) > 0 ? activeRoomFee : 0;
+        const estimatedTotal = selectedRoomFee + foodSubtotal;
         const depositAmount = Math.round(estimatedTotal * 0.25);
 
         const sumRoomType = document.getElementById('summary-room-type');
-        const sumTableFee = document.getElementById('summary-table-fee');
         const sumRoomFee = document.getElementById('summary-room-fee');
         const sumTotal = document.getElementById('summary-estimated-total');
         const sumDeposit = document.getElementById('summary-deposit-amount');
 
         const hasSelectedRoom = Number(roomInput.value) > 0;
         if (sumRoomType) sumRoomType.textContent = hasSelectedRoom ? activeRoomTypeLabel : 'Chưa chọn phòng';
-        if (sumTableFee) sumTableFee.textContent = formatVnd(activeTableFee);
         if (sumRoomFee) sumRoomFee.textContent = hasSelectedRoom && selectedRoomFee === 0 ? 'Miễn phí' : formatVnd(selectedRoomFee);
         if (sumTotal) sumTotal.textContent = formatVnd(estimatedTotal);
         if (sumDeposit) sumDeposit.textContent = formatVnd(depositAmount);
@@ -404,7 +382,6 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialTableFee, $initi
         const labels = [];
         let count = 0;
         let capacity = 0;
-        let tableFeeTotal = 0;
 
         tableChoices.forEach((choice) => {
             const optionEl = choice.closest('.table-option');
@@ -417,12 +394,9 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialTableFee, $initi
             if (choice.checked) {
                 count++;
                 capacity += Number(optionEl.dataset.capacity || 0);
-                tableFeeTotal += Number(optionEl.dataset.tableFee || 0);
                 labels.push(optionEl.dataset.tableLabel || choice.value);
             }
         });
-        activeTableFee = tableFeeTotal;
-        activeSelectedCount = count;
 
         const hasEnoughCapacity = capacity >= guestCount;
         tableChoices.forEach((choice) => {
@@ -445,7 +419,6 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialTableFee, $initi
         const listEl = document.getElementById('selected-table-list');
         const ratioEl = document.getElementById('selected-capacity-ratio');
         const roomTypeEl = document.getElementById('selected-room-type-label');
-        const tableFeeEl = document.getElementById('selected-table-fee');
         const feeEl = document.getElementById('selected-room-fee');
         const hintEl = document.getElementById('capacity-hint');
 
@@ -453,8 +426,7 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialTableFee, $initi
         if (listEl) listEl.textContent = labels.length > 0 ? labels.join(', ') : 'Chưa chọn bàn nào';
         if (ratioEl) ratioEl.textContent = capacity + ' / ' + guestCount + ' khách' + (hasEnoughCapacity && count > 0 ? ' — Đã đủ chỗ' : '');
         if (roomTypeEl) roomTypeEl.textContent = activeRoomTypeLabel;
-        if (tableFeeEl) tableFeeEl.textContent = formatVnd(activeTableFee);
-        const selectedRoomFee = count > 0 ? activeRoomFee : 0;
+        const selectedRoomFee = Number(roomInput.value) > 0 ? activeRoomFee : 0;
         if (feeEl) feeEl.textContent = Number(roomInput.value) > 0 && selectedRoomFee === 0
             ? 'Miễn phí'
             : formatVnd(selectedRoomFee);

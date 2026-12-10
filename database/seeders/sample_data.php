@@ -510,7 +510,7 @@ if ($custUser && $t4 && $v1) {
     $bookingId = $bkCheck->fetchColumn();
 
     if (!$bookingId) {
-        $t4Row = $db->query("SELECT area_id, room_id, table_fee FROM restaurant_tables WHERE id = " . (int)$t4)->fetch(PDO::FETCH_ASSOC);
+        $t4Row = $db->query("SELECT area_id, room_id FROM restaurant_tables WHERE id = " . (int)$t4)->fetch(PDO::FETCH_ASSOC);
         $bInsert = $db->prepare(
             "INSERT INTO bookings (user_id, customer_name, customer_phone, customer_email, booking_date, booking_time, number_of_guests, area_id, room_id, table_id, notes, status, created_at)
              VALUES (:user_id, :name, :phone, :email, :bdate, '19:00:00', 4, :area_id, :room_id, :table_id, 'Bàn tiệc gia đình, kỷ niệm ngày cưới', 'seated', NOW())"
@@ -530,7 +530,7 @@ if ($custUser && $t4 && $v1) {
         $btInsert->execute([
             'booking_id' => $bookingId,
             'table_id' => $t4,
-            'fee' => (float)($t4Row['table_fee'] ?? 0),
+            'fee' => 0.0,
         ]);
     }
 
