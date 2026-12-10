@@ -93,7 +93,7 @@ final class PaymentController extends Controller
             $this->redirect('/account/orders?error=invalid_order_total');
         }
 
-        $orderInfo = 'Thanh toan don hang FOODIES #' . $id . ' - Ban ' . ($order['table_code'] ?? 'VIP');
+        $orderInfo = 'Thanh toan don hang Foodify #' . $id . ' - Ban ' . ($order['table_code'] ?? 'VIP');
         $clientIp = (string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
 
         $gatewayService = new PaymentGatewayService();

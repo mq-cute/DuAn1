@@ -73,13 +73,13 @@ CREATE TABLE IF NOT EXISTS `restaurant_operating_hours` (
 
 -- Dữ liệu mẫu cấu hình nhà hàng
 INSERT INTO `restaurant_settings` (`key`, `value`, `group_name`) VALUES
-('restaurant_name', 'L''Épicure Gastronomie', 'general'),
+('restaurant_name', 'Foodify', 'general'),
 ('restaurant_tagline', 'Haute Cuisine Française & Grand Cru Wine Cellar', 'general'),
 ('restaurant_address', 'Số 18 Đại Lộ Lê Duẩn, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh', 'general'),
 ('restaurant_phone', '(+84) 28 3822 8899', 'general'),
 ('restaurant_email', 'contact@lepicure.com', 'general'),
 ('restaurant_tax_number', '0314892341', 'general'),
-('restaurant_description', 'L''Épicure Gastronomie tự hào mang đến hành trình mỹ vị Pháp đỉnh cao giữa lòng Sài Gòn, giao thoa hoàn hảo giữa kỹ nghệ ẩm thực cổ điển và phong vị đương đại.', 'general'),
+('restaurant_description', 'Foodify tự hào mang đến hành trình mỹ vị Pháp đỉnh cao giữa lòng Sài Gòn, giao thoa hoàn hảo giữa kỹ nghệ ẩm thực cổ điển và phong vị đương đại.', 'general'),
 ('restaurant_logo', '/assets/images/logo.png', 'general'),
 ('restaurant_cover_image', '/assets/images/banner.jpg', 'general'),
 ('tax_rate', '8', 'pricing'),

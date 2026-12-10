@@ -20,7 +20,7 @@ $selectedCategorySlug = $selectedCategorySlug ?? null;
             Nghệ Thuật Ẩm Thực <em>Đương Đại</em>
         </h1>
         <p class="hp-hero-sub">
-            Nơi hội tụ tinh hoa mỹ vị cùng không gian đẳng cấp. Mỗi bữa tiệc tại Foodies là một bản giao hưởng vị giác được chế tác đặc biệt.
+            Nơi hội tụ tinh hoa mỹ vị cùng không gian đẳng cấp. Mỗi bữa tiệc tại Foodify là một bản giao hưởng vị giác được chế tác đặc biệt.
         </p>
         <div class="hp-hero-actions">
             <a href="/bookings/new" class="hp-btn hp-btn-primary">
@@ -112,7 +112,7 @@ $selectedCategorySlug = $selectedCategorySlug ?? null;
     <div class="hp-container">
         <div class="hp-section-header text-center">
             <span class="hp-eyebrow">TRIẾT LÝ ẨM THỰC</span>
-            <h2 class="hp-section-title">Ba Cột Trụ <em>Di Sản Foodies</em></h2>
+            <h2 class="hp-section-title">Ba Cột Trụ <em>Di Sản Foodify</em></h2>
         </div>
 
         <div class="hp-pillars-grid">
@@ -170,7 +170,7 @@ $selectedCategorySlug = $selectedCategorySlug ?? null;
         <div class="hp-menu-header">
             <div>
                 <span class="hp-eyebrow">ẨM THỰC ĐẶC SẮC</span>
-                <h2 class="hp-section-title">Thực Đơn Trứ Danh <em>Foodies</em></h2>
+                <h2 class="hp-section-title">Thực Đơn Trứ Danh <em>Foodify</em></h2>
             </div>
             <div class="hp-category-tabs">
                 <a href="/?#thuc-don" class="hp-tab <?= empty($selectedCategorySlug) ? 'is-active' : '' ?>">Tất cả món</a>
@@ -267,7 +267,7 @@ $selectedCategorySlug = $selectedCategorySlug ?? null;
             <div class="hp-review-card">
                 <div class="hp-stars">★★★★★</div>
                 <blockquote class="hp-quote">
-                    "Bữa tối kỷ niệm 10 năm ngày cưới tại Foodies vượt xa kỳ vọng. Món ăn và dịch vụ đều hoàn hảo."
+                    "Bữa tối kỷ niệm 10 năm ngày cưới tại Foodify vượt xa kỳ vọng. Món ăn và dịch vụ đều hoàn hảo."
                 </blockquote>
                 <div class="hp-reviewer">
                     <div class="hp-avatar">TH</div>

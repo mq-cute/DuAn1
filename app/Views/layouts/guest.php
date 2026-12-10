@@ -4,7 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#121820">
-    <title><?= \App\Core\View::escape($pageTitle ?? "FOODIES — Haute Gastronomie") ?></title>
+    <meta name="application-name" content="<?= \App\Core\View::escape($restaurantName ?? 'Foodify') ?>">
+    <meta property="og:site_name" content="<?= \App\Core\View::escape($restaurantName ?? 'Foodify') ?>">
+    <meta name="description" content="<?= \App\Core\View::escape(($restaurantName ?? 'Foodify') . ' — khám phá thực đơn và đặt bàn trực tuyến.') ?>">
+    <title><?= \App\Core\View::escape($pageTitle ?? (($restaurantName ?? 'Foodify') . ' — Haute Gastronomie')) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -15,8 +18,8 @@
     <!-- Top Global Announcement or Header Bar -->
     <header class="site-header-new">
         <div class="header-container">
-            <a class="brand-new" href="/" aria-label="FOODIES - Haute Cuisine">
-                <span class="brand-mark-new">FOODIES</span>
+            <a class="brand-new" href="/" aria-label="<?= \App\Core\View::escape($restaurantName ?? 'Foodify') ?>">
+                <span class="brand-mark-new"><?= \App\Core\View::escape($restaurantName ?? 'Foodify') ?></span>
                 <span class="brand-caption-new">HAUTE CUISINE</span>
             </a>
 
@@ -88,11 +91,11 @@
                 <!-- Cột 1: Brand & Giới thiệu -->
                 <div class="footer-col footer-col-brand">
                     <div class="footer-brand">
-                        <span class="footer-brand-title">FOODIES</span>
+                        <span class="footer-brand-title"><?= \App\Core\View::escape($restaurantName ?? 'Foodify') ?></span>
                         <span class="footer-brand-sub">HAUTE CUISINE</span>
                     </div>
                     <p class="footer-desc">
-                        Đỉnh cao ẩm thực đương đại kết hợp tinh hoa truyền thống thế giới. Foodies mang đến trải nghiệm ẩm thực tinh tế, xứng tầm người sành ăn.
+                        Đỉnh cao ẩm thực đương đại kết hợp tinh hoa truyền thống thế giới. Foodify mang đến trải nghiệm ẩm thực tinh tế, xứng tầm người sành ăn.
                     </p>
                     <div class="footer-badge">
                         <span class="footer-badge-dot"></span>
@@ -151,7 +154,7 @@
             </div>
 
             <div class="footer-bottom-bar">
-                <span>&copy; <?= date('Y') ?> FOODIES HAUTE CUISINE. Bản quyền thuộc về nhà hàng.</span>
+                <span>&copy; <?= date('Y') ?> Foodify. Bản quyền thuộc về nhà hàng.</span>
                 <span>Nghệ thuật ẩm thực đương đại &bull; Tinh hoa vị giác</span>
             </div>
         </div>

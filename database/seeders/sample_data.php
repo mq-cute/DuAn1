@@ -630,7 +630,7 @@ if ($custUser && $t4 && $v1) {
             $custUser['id'],
             'order_completed',
             'Hóa đơn thanh toán hoàn tất — Đơn #' . $order2Id,
-            'Cảm ơn quý khách đã dùng bữa tại L\'Épicure. Hóa đơn #INV-' . date('Ymd') . '-VIP01 đã được thanh toán thành công qua thẻ tín dụng.',
+            'Cảm ơn quý khách đã dùng bữa tại Foodify. Hóa đơn #INV-' . date('Ymd') . '-VIP01 đã được thanh toán thành công qua thẻ tín dụng.',
             json_encode(['order_id' => $order2Id, 'invoice' => 'INV-' . date('Ymd') . '-VIP01'], JSON_UNESCAPED_UNICODE),
             1,
             date('Y-m-d H:i:s', strtotime('-2 days')),

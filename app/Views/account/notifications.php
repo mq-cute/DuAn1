@@ -22,7 +22,7 @@ $typeIcons = [
 <section class="page-heading">
     <div class="heading-with-actions">
         <div>
-            <p class="eyebrow">NOTIFICATIONS · FOODIES</p>
+            <p class="eyebrow">NOTIFICATIONS · Foodify</p>
             <h1>Thông báo của tôi</h1>
             <p class="muted">Cập nhật nhanh chóng về trạng thái đặt bàn, tiếp nhận đơn gọi món và tiến độ từ nhà bếp.</p>
         </div>

@@ -26,7 +26,7 @@ final class KitchenController extends Controller
         $stats = $orderModel->getKitchenStats();
 
         $this->render('kitchen/index', [
-            'pageTitle' => 'Hàng Đợi Bếp & Màn Hình KDS — FOODIES',
+            'pageTitle' => 'Hàng Đợi Bếp & Màn Hình KDS — Foodify',
             'currentUser' => $currentUser,
             'tickets' => $tickets,
             'summary' => $summary,

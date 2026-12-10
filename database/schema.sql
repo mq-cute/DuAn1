@@ -1,4 +1,4 @@
--- FOODIES Haute Cuisine — Database Schema
+-- Foodify — Database Schema
 -- Fully consolidated schema including all core and admin features
 -- Database: MySQL 8.0+
 
@@ -471,13 +471,13 @@ CREATE INDEX `idx_notifications_read` ON `notifications` (`is_read`);
 
 -- Initial Essential System Settings
 INSERT INTO `restaurant_settings` (`key`, `value`, `group_name`) VALUES
-('restaurant_name', 'FOODIES — L''Épicure Gastronomie', 'general'),
+('restaurant_name', 'Foodify — Foodify', 'general'),
 ('restaurant_tagline', 'Haute Cuisine Française & Grand Cru Wine Cellar', 'general'),
 ('restaurant_address', 'Số 18 Đại Lộ Lê Duẩn, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh', 'general'),
 ('restaurant_phone', '(+84) 28 3822 8899', 'general'),
 ('restaurant_email', 'contact@lepicure.com', 'general'),
 ('restaurant_tax_number', '0314892341', 'general'),
-('restaurant_description', 'L''Épicure Gastronomie tự hào mang đến hành trình mỹ vị Pháp đỉnh cao giữa lòng Sài Gòn.', 'general'),
+('restaurant_description', 'Foodify tự hào mang đến hành trình mỹ vị Pháp đỉnh cao giữa lòng Sài Gòn.', 'general'),
 ('tax_rate', '8', 'pricing'),
 ('vat_enabled', '1', 'pricing'),
 ('service_charge_rate', '5', 'pricing'),

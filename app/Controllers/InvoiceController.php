@@ -61,7 +61,7 @@ final class InvoiceController extends Controller
         $layout = ($currentUser['role'] ?? '') === 'admin' ? 'layouts/admin' : 'layouts/staff';
 
         $this->render('invoice/index', [
-            'pageTitle' => 'Quản Lý Hóa Đơn & Thanh Toán — FOODIES',
+            'pageTitle' => 'Quản Lý Hóa Đơn & Thanh Toán — Foodify',
             'currentUser' => $currentUser,
             'invoices' => $invoices,
             'totalCount' => $totalCount,
@@ -104,7 +104,7 @@ final class InvoiceController extends Controller
         $layout = $isCustomer ? 'layouts/guest' : 'layouts/staff';
 
         $this->render('invoice/show', [
-            'pageTitle' => 'Hóa Đơn #' . $invoice['invoice_number'] . ' — FOODIES',
+            'pageTitle' => 'Hóa Đơn #' . $invoice['invoice_number'] . ' — Foodify',
             'currentUser' => $currentUser,
             'invoice' => $invoice,
             'paymentMethods' => Invoice::PAYMENT_METHODS,

@@ -291,7 +291,7 @@ final class BookingController extends Controller
     private function redirectToVnPayDeposit(int $bookingId, float $depositAmount): void
     {
         $clientIp = (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
-        $orderInfo = 'Dat coc dat ban FOODIES #' . $bookingId;
+        $orderInfo = 'Dat coc dat ban Foodify #' . $bookingId;
         try {
             $vnpayUrl = (new \App\Services\PaymentGatewayService())->createVnPaySandboxUrl(
                 $bookingId,

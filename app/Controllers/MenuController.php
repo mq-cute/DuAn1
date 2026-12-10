@@ -34,7 +34,7 @@ final class MenuController extends Controller
         $categories = new Category($db);
         $selectedCategory = $categorySlug === '' ? null : $categories->findBySlug($categorySlug);
         $this->render('menu/index', [
-            'pageTitle' => 'Thực đơn | FOODIES',
+            'pageTitle' => 'Thực đơn | Foodify',
             'currentUser' => Auth::user(),
             'categories' => $categories->allVisible(),
             'selectedCategory' => $selectedCategory,
@@ -71,7 +71,7 @@ final class MenuController extends Controller
         }
 
         $this->render('menu/show', [
-            'pageTitle' => $dish['name'] . ' | FOODIES',
+            'pageTitle' => $dish['name'] . ' | Foodify',
             'currentUser' => Auth::user(),
             'dish' => $dish,
             'csrfToken' => Csrf::token(),
@@ -112,7 +112,7 @@ final class MenuController extends Controller
         }
 
         $this->render('menu/cart', [
-            'pageTitle' => 'Giỏ chọn món | FOODIES',
+            'pageTitle' => 'Giỏ chọn món | Foodify',
             'currentUser' => Auth::user(),
             'items' => $items,
             'subtotalCents' => $subtotalCents,

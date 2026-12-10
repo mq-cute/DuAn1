@@ -147,7 +147,7 @@ final class AdminDashboardController extends Controller
         $floorData = $tableModel->getFloorPlanData();
 
         $this->render('admin/dashboard', [
-            'pageTitle' => 'Tổng quan Vận hành & Doanh thu — FOODIES Admin',
+            'pageTitle' => 'Tổng quan Vận hành & Doanh thu — Foodify Admin',
             'currentUser' => $currentUser,
             'todayRevenue' => $todayRevenue,
             'yesterdayRevenue' => $yesterdayRevenue,
@@ -328,7 +328,7 @@ final class AdminDashboardController extends Controller
         }
 
         $this->render('admin/reports/index', [
-            'pageTitle' => 'Báo Cáo & Thống Kê Doanh Thu — FOODIES Admin',
+            'pageTitle' => 'Báo Cáo & Thống Kê Doanh Thu — Foodify Admin',
             'currentUser' => $currentUser,
             'period' => $period,
             'periodName' => $periodName,

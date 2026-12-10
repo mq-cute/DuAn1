@@ -121,7 +121,7 @@ $vouchers = $vouchers ?? [];
             
             <div>
                 <label class="block font-bold text-slate-700 mb-1">MÃ CODE VOUCHER (*)</label>
-                <input type="text" name="code" required placeholder="VD: VIP15, SUMMER2026, FOODIESFIRST" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono uppercase font-bold text-slate-900">
+                <input type="text" name="code" required placeholder="VD: VIP15, SUMMER2026, FOODIFY15" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono uppercase font-bold text-slate-900">
             </div>
 
             <div>

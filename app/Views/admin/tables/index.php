@@ -286,7 +286,7 @@ foreach ($allTables as $t) {
                                 <?php if (!in_array($t['code'], ['VIP-01', 'VIP-02'], true)) continue; ?>
                                 <?php $st = $t['status']; ?>
                                 <div class="table-card p-5 rounded-2xl border-2 transition-all cursor-pointer relative bg-white text-slate-800 border-slate-200 hover:border-gold hover:shadow-lg"
-                                     onclick="selectAdminTable(<?= htmlspecialchars(json_encode($t), ENT_QUOTES, 'UTF-8') ?>)"
+                                     onclick="window.location.href='/admin/tables/<?= (int)$t['id'] ?>/details'"
                                      id="card-table-<?= (int)$t['id'] ?>">
                                     <div class="flex items-start justify-between mb-2">
                                         <div class="flex items-center gap-2">
@@ -327,7 +327,7 @@ foreach ($allTables as $t) {
                             ?>
                                 <div class="table-card p-3.5 rounded-2xl border transition-all cursor-pointer hover:shadow-md flex flex-col justify-between h-32 relative
                                      <?= $isServing ? 'bg-admin-navy text-white border-admin-navy shadow-sm' : ($isReserved ? 'bg-amber-50/90 text-amber-950 border-amber-300' : ($isCleaning ? 'bg-slate-100 text-slate-700 border-slate-300' : 'bg-white text-slate-800 border-slate-200 hover:border-gold/60')) ?>"
-                                     onclick="selectAdminTable(<?= htmlspecialchars(json_encode($t), ENT_QUOTES, 'UTF-8') ?>)"
+                                     onclick="window.location.href='/admin/tables/<?= (int)$t['id'] ?>/details'"
                                      id="card-table-<?= (int)$t['id'] ?>">
                                     
                                     <div class="flex items-center justify-between">
@@ -377,7 +377,7 @@ foreach ($allTables as $t) {
                             ?>
                                 <div class="table-card p-3.5 rounded-2xl border transition-all cursor-pointer hover:shadow-md flex flex-col justify-between h-28
                                      <?= $isServing ? 'bg-admin-navy text-white border-admin-navy' : ($isReserved ? 'bg-amber-50/90 text-amber-950 border-amber-300' : 'bg-white text-slate-800 border-slate-200 hover:border-gold/60') ?>"
-                                     onclick="selectAdminTable(<?= htmlspecialchars(json_encode($t), ENT_QUOTES, 'UTF-8') ?>)"
+                                     onclick="window.location.href='/admin/tables/<?= (int)$t['id'] ?>/details'"
                                      id="card-table-<?= (int)$t['id'] ?>">
                                     
                                     <div class="flex items-center justify-between">
@@ -424,7 +424,7 @@ foreach ($allTables as $t) {
                             $st = $t['status'];
                         ?>
                             <div class="table-card p-4 rounded-2xl border-2 transition-all cursor-pointer bg-white text-slate-800 border-slate-200 hover:border-gold hover:shadow-md"
-                                 onclick="selectAdminTable(<?= htmlspecialchars(json_encode($t), ENT_QUOTES, 'UTF-8') ?>)"
+                                 onclick="window.location.href='/admin/tables/<?= (int)$t['id'] ?>/details'"
                                  id="card-table-<?= (int)$t['id'] ?>">
                                 <div class="flex items-center justify-between mb-1.5">
                                     <div class="flex items-center gap-2">
@@ -436,7 +436,7 @@ foreach ($allTables as $t) {
                                     </span>
                                 </div>
                                 <h4 class="font-headline font-bold text-sm text-slate-900"><?= View::escape($t['name']) ?></h4>
-                                <p class="text-xs text-slate-500 mt-1"><?= (int)$t['capacity'] ?> khách &bull; Phụ thu: <?= $fee > 0 ? View::currency((string)(int)$fee) : 'Miễn phí' ?></p>
+                                <p class="text-xs text-slate-500 mt-1"><?= (int)$t['capacity'] ?> khách · Phí bàn: 0đ</p>
                                 <p class="text-[11px] text-slate-600 bg-slate-50 p-2 rounded-xl mt-2 line-clamp-2"><?= View::escape($t['vip_privileges'] ?? 'Đặc quyền phòng VIP biệt lập.') ?></p>
                             </div>
                         <?php endforeach; ?>
@@ -494,6 +494,7 @@ foreach ($allTables as $t) {
                 </section>
 
                 <!-- FORM CHUYỂN TRẠNG THÁI TỨC THÌ (Ảnh số 3) -->
+                <a id="panelTableDetailsLink" href="/admin/tables" class="inline-flex items-center gap-1.5 rounded-lg border border-gold/40 px-3 py-2 text-xs font-bold text-gold-dark hover:bg-gold/5"><span class="material-symbols-outlined text-base">open_in_new</span>Xem chi tiết bàn</a>
                 <form id="panelStatusForm" action="/admin/tables/1/status" method="POST" class="space-y-3 pt-2 border-t border-slate-100">
                     <input type="hidden" name="_csrf_token" value="<?= View::escape($csrfToken) ?>">
                     <label class="block text-xs font-bold text-slate-700">CHUYỂN TRẠNG THÁI TỨC THÌ</label>
@@ -575,7 +576,7 @@ foreach ($allTables as $t) {
                             $st = $t['status'];
                         ?>
                             <tr class="hover:bg-slate-50 transition">
-                                <td class="py-3 px-4 font-mono font-bold text-slate-900"><?= View::escape($t['code']) ?></td>
+                                <td class="py-3 px-4 font-mono font-bold text-slate-900"><a href="/admin/tables/<?= (int) $t['id'] ?>/details" class="hover:text-gold-dark hover:underline"><?= View::escape($t['code']) ?></a></td>
                                 <td class="py-3 px-4 font-semibold text-slate-800"><?= View::escape($t['name']) ?></td>
                                 <td class="py-3 px-4 text-slate-600 whitespace-nowrap"><?= View::escape($t['area_name'] ?? '') ?></td>
                                 <td class="py-3 px-4 font-bold text-slate-700 whitespace-nowrap"><?= (int)$t['capacity'] ?> khách</td>
@@ -1030,9 +1031,9 @@ function selectAdminTable(table) {
     
     // Modal state
     document.getElementById('modalIsVip').checked = !!parseInt(table.is_vip);
-    document.getElementById('modalTableFee').value = fee;
     document.getElementById('modalPrivileges').value = table.vip_privileges || '';
     document.getElementById('vipConfigForm').action = '/admin/tables/' + table.id + '/vip';
+    document.getElementById('panelTableDetailsLink').href = '/admin/tables/' + table.id + '/details';
 
     // Highlight card
     document.querySelectorAll('.table-card').forEach(el => el.classList.remove('ring-4', 'ring-gold', 'shadow-lg'));
@@ -1055,7 +1056,7 @@ async function loadAdminTableDetails(table) {
     linkedBox.classList.add('hidden');
     message.textContent = 'Đang tải dữ liệu vận hành mới nhất…';
     try {
-        const response = await fetch('/admin/tables/' + encodeURIComponent(table.id) + '/details', {
+        const response = await fetch('/admin/api/tables/' + encodeURIComponent(table.id) + '/details', {
             headers: {'Accept': 'application/json'},
             credentials: 'same-origin'
         });
@@ -1205,7 +1206,11 @@ function closeModal(id) {
 
 // Khởi chạy chọn bàn đầu tiên khi load trang
 document.addEventListener('DOMContentLoaded', () => {
-    if (allTablesData && allTablesData.length > 0) {
+    const editTableId = new URLSearchParams(window.location.search).get('edit_table');
+    const requestedTable = allTablesData.find(table => Number(table.id) === Number(editTableId));
+    if (requestedTable && editTableId) {
+        openEditTableModal(requestedTable);
+    } else if (allTablesData && allTablesData.length > 0) {
         selectAdminTable(allTablesData[0]);
     }
 });

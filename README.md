@@ -1,4 +1,4 @@
-# FOODIES — Haute Cuisine & Restaurant Management System
+# Foodify — Restaurant Management System
 > **Dự án Website Ẩm Thực, Đặt Bàn Trực Tuyến & Hệ Thống Quản Trị Nhà Hàng Đương Đại**  
 > Xây dựng theo kiến trúc **MVC**, sử dụng **PHP 8.1+ OOP**, **MySQL 8.0+**, **PDO Prepared Statements**, **Tailwind CSS**, và **Chart.js**.
 
@@ -12,7 +12,7 @@
    - [Trang Chủ Khách Hàng (Client Front-End)](#1-trang-chủ-khách-hàng-client-front-end)
    - [Quy Trình Đặt Bàn & Pre-Order Ẩm Thực](#2-quy-trình-đặt-bàn--pre-order-ẩm-thực)
    - [Cổng Thông Tin & Lịch Sử Khách Hàng](#3-cổng-thông-tin--lịch-sử-khách-hàng)
-   - [Trung Tâm Quản Trị Admin (FOODIES Admin Suite)](#4-trung-tâm-quản-trị-admin-foodies-admin-suite)
+   - [Trung Tâm Quản Trị Admin (Foodify Admin Suite)](#4-trung-tam-quan-tri-admin-foodify-admin-suite)
    - [Vận Hành Phục Vụ Tại Bàn (Staff POS)](#5-vận-hành-phục-vụ-tại-bàn-staff-pos)
    - [Màn Hình Điều Phối Bếp KDS (Kitchen Display System)](#6-màn-hình-điều-phối-bếp-kds-kitchen-display-system)
    - [Hóa Đơn & Thanh Toán](#7-hóa-đơn--thanh-toán)
@@ -24,7 +24,7 @@
 ---
 
 ## 🍽️ GIỚI THIỆU DỰ ÁN
-**FOODIES Haute Cuisine** là nền tảng quản lý nhà hàng fine-dining và đặt bàn trực tuyến khép kín, phục vụ từ khâu tiếp thị thực đơn cao cấp, đặt bàn trước trực tuyến, chọn món trước (Pre-order), cho đến vận hành nội bộ tại nhà hàng (sơ đồ bàn ăn trực quan, mở bàn từ lịch hẹn, đổi bàn sự cố, gọi món tại bàn, luồng chế biến món ăn ở bếp KDS và xuất hóa đơn thanh toán).
+**Foodify** là nền tảng quản lý nhà hàng fine-dining và đặt bàn trực tuyến khép kín, phục vụ từ khâu tiếp thị thực đơn cao cấp, đặt bàn trước trực tuyến, chọn món trước (Pre-order), cho đến vận hành nội bộ tại nhà hàng (sơ đồ bàn ăn trực quan, mở bàn từ lịch hẹn, đổi bàn sự cố, gọi món tại bàn, luồng chế biến món ăn ở bếp KDS và xuất hóa đơn thanh toán).
 
 Hệ thống được thiết kế theo tiêu chuẩn nhận diện thương hiệu sang trọng:
 - Màu chủ đạo: **Navy Hoàng Gia** (`#121820`), **Vàng Gold** (`#c5a059`), **Đỏ Mận** (`#870000`) trên nền kem sáng (`#f8fafc`).
@@ -75,7 +75,7 @@ Hệ thống được thiết kế theo tiêu chuẩn nhận diện thương hi�
    - Báo món đã nấu xong cho nhân viên phục vụ mang ra bàn.
 
 5. **Quản trị viên (Admin):**
-   - Toàn quyền quản trị hệ thống qua giao diện **FOODIES Admin Suite** độc lập.
+   - Toàn quyền quản trị hệ thống qua giao diện **Foodify Admin Suite** độc lập.
    - Không bị rối mắt bởi các màn hình POS/Bếp của nhân viên.
    - Tự động điều hướng ngay vào `/admin/dashboard` sau khi đăng nhập tài khoản quản trị.
 
@@ -102,7 +102,7 @@ Hệ thống được thiết kế theo tiêu chuẩn nhận diện thương hi�
 - Xem hóa đơn điện tử: `/account/invoices/{id}`.
 - Trung tâm thông báo: `/account/notifications`.
 
-### 4. Trung Tâm Quản Trị Admin (FOODIES Admin Suite)
+### 4. Trung Tâm Quản Trị Admin (Foodify Admin Suite)
 Hệ thống sử dụng layout riêng biệt `app/Views/layouts/admin.php` với Sidebar 5 nhóm chuyên nghiệp:
 - **Nhóm 1: Tổng quan (`/admin/dashboard`):**
   - KPI doanh thu hôm nay, lượt đặt bàn, công suất bàn, số món đã hoàn tất ở bếp KDS.
@@ -152,7 +152,7 @@ Hệ thống sử dụng layout riêng biệt `app/Views/layouts/admin.php` vớ
 DuAn1/
 ├── app/
 │   ├── Controllers/
-│   │   ├── HomeController.php             # Trang chủ thương hiệu FOODIES
+│   │   ├── HomeController.php             # Trang chủ thương hiệu Foodify
 │   │   ├── AuthController.php             # Đăng ký, đăng nhập & điều hướng vai trò
 │   │   ├── AccountController.php          # Quản lý hồ sơ cá nhân khách hàng
 │   │   ├── MenuController.php             # Xem thực đơn, giỏ hàng & chi tiết món
@@ -194,7 +194,7 @@ DuAn1/
 │   │   │   ├── admin.php                  # Layout Sidebar độc lập cho Quản trị viên (Chuông realtime)
 │   │   │   ├── guest.php                  # Layout sang trọng cho Khách hàng
 │   │   │   └── staff.php                  # Layout gọn gàng cho Nhân viên phục vụ/Bếp
-│   │   ├── home/                          # Giao diện trang chủ FOODIES
+│   │   ├── home/                          # Giao diện trang chủ Foodify
 │   │   ├── menu/                          # Thực đơn & chi tiết món
 │   │   ├── booking/                       # Form đặt bàn & quản lý đặt bàn
 │   │   ├── order/                         # Giao diện POS phục vụ bàn
