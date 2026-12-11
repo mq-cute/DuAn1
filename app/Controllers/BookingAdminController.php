@@ -82,7 +82,7 @@ final class BookingAdminController extends Controller
         $layout = ($user['role'] ?? '') === 'admin' ? 'layouts/admin' : 'layouts/staff';
 
         $this->render('booking/admin-index', [
-            'pageTitle' => 'Quản lý Đặt bàn & Tiếp nhận Khách — FOODIES Admin',
+            'pageTitle' => 'Quản lý Đặt bàn & Tiếp nhận Khách — Foodify Admin',
             'currentUser' => $user,
             'bookings' => $bookings,
             'allTables' => $allTables,
@@ -140,7 +140,7 @@ final class BookingAdminController extends Controller
                                 $userId,
                                 'booking_confirmed',
                                 'Đặt Bàn Đã Được Xác Nhận',
-                                "Đơn đặt bàn ngày {$bookingData['booking_date']} lúc {$bookingData['booking_time']} cho {$bookingData['number_of_guests']} khách đã được FOODIES xác nhận thành công.",
+                                "Đơn đặt bàn ngày {$bookingData['booking_date']} lúc {$bookingData['booking_time']} cho {$bookingData['number_of_guests']} khách đã được Foodify xác nhận thành công.",
                                 ['booking_id' => $bookingId, 'status' => 'confirmed']
                             );
                         }

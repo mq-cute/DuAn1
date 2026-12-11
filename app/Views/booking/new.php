@@ -117,7 +117,7 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialRoomType, $initi
                                     <span class="room-type-badge <?= $roomType === 'vip' ? 'is-vip' : 'is-standard' ?>"><?= View::escape($roomTypeLabel) ?></span>
                                 </div>
                                 <h3><?= View::escape($room['room_name']) ?></h3>
-                                <p class="room-type-desc"><?= View::escape($room['room_description'] !== '' ? $room['room_description'] : 'Không gian ẩm thực sang trọng, riêng tư theo tiêu chuẩn FOODIES.') ?></p>
+                                <p class="room-type-desc"><?= View::escape($room['room_description'] !== '' ? $room['room_description'] : 'Không gian ẩm thực sang trọng, riêng tư theo tiêu chuẩn Foodify.') ?></p>
                                 <div class="room-type-meta">
                                     <span>Loại bàn: <strong><?= View::escape($capText) ?></strong></span>
                                     <span>·</span>

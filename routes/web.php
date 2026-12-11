@@ -82,6 +82,7 @@ return static function (): \App\Core\Router {
     // Quản lý bàn & Sơ đồ Admin
     $router->get('/admin/tables', [TableAdminController::class, 'index']);
     $router->get('/admin/tables/{id}/details', [TableAdminController::class, 'details']);
+    $router->get('/admin/api/tables/{id}/details', [TableAdminController::class, 'detailsJson']);
     $router->post('/admin/tables', [TableAdminController::class, 'createTable']);
     $router->post('/admin/tables/save-positions', [TableAdminController::class, 'savePositions']);
     $router->post('/admin/tables/{id}/status', [TableAdminController::class, 'updateStatus']);

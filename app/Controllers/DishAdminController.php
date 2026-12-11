@@ -25,7 +25,7 @@ final class DishAdminController extends Controller
         $search = trim($this->stringInput($_GET, 'q'));
 
         $this->render('admin/dishes/index', [
-            'pageTitle' => 'Quản lý Thực đơn & Danh mục Món ăn — FOODIES Admin',
+            'pageTitle' => 'Quản lý Thực đơn & Danh mục Món ăn — Foodify Admin',
             'currentUser' => Auth::user(),
             'categories' => (new Category($db))->allForAdmin(),
             'dishes' => (new Dish($db))->allForAdmin(

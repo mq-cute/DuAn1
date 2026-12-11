@@ -16,8 +16,8 @@ $ordersUrl = ($currentUser['role'] ?? '') === 'customer' ? '/account/orders' : '
 <section class="payment-result-page">
     <article class="payment-result-card <?= $isSuccess ? 'is-success' : 'is-failure' ?>">
         <div class="payment-result-brand">
-            <span class="payment-result-brand-mark">FOODIES</span>
-            <span>HAUTE CUISINE · THANH TOÁN AN TOÀN</span>
+            <span class="payment-result-brand-mark">Foodify</span>
+            <span>THANH TOÁN AN TOÀN</span>
         </div>
 
         <div class="payment-result-symbol" aria-hidden="true">

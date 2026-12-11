@@ -12,6 +12,15 @@ abstract class Controller
         int $status = 200,
         string $layout = 'layouts/guest'
     ): void {
+        $appConfig = require dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'app.php';
+        $brandName = (string) ($appConfig['name'] ?? 'Foodify');
+        try {
+            $brandName = (string) (new \App\Models\RestaurantSetting(Database::connection()))
+                ->get('restaurant_name', $brandName);
+        } catch (\Throwable) {
+            // Keep rendering available with the application brand if settings cannot be read.
+        }
+        $data['restaurantName'] = $brandName !== '' ? $brandName : 'Foodify';
         http_response_code($status);
         View::render($template, $data, $layout);
     }

@@ -17,6 +17,29 @@ final class TableAdminController extends Controller
 {
     public function details(string $id): void
     {
+        $currentUser = $this->requireRole('admin');
+        $tableId = filter_var($id, FILTER_VALIDATE_INT);
+        $model = new Table(Database::connection());
+        $table = $tableId === false || $tableId < 1 ? null : $model->findById((int) $tableId);
+        if ($table === null) {
+            $this->render('admin/tables/details', [
+                'pageTitle' => 'Không tìm thấy bàn — Foodify Admin',
+                'currentUser' => $currentUser,
+                'table' => null,
+                'bookingHistory' => [],
+            ], 404, 'layouts/admin');
+            return;
+        }
+
+        $this->render('admin/tables/details', [
+            'pageTitle' => 'Chi tiết bàn ' . (string) ($table['code'] ?? '') . ' — Foodify Admin',
+            'currentUser' => $currentUser,
+            'table' => $table,
+        ], 200, 'layouts/admin');
+    }
+
+    public function detailsJson(string $id): void
+    {
         $this->requireRole('admin');
         $tableId = filter_var($id, FILTER_VALIDATE_INT);
         $details = $tableId === false || $tableId < 1
@@ -49,7 +72,7 @@ final class TableAdminController extends Controller
         $rooms = $tableModel->allRooms();
 
         $this->render('admin/tables/index', [
-            'pageTitle' => 'Sơ đồ Bàn ăn & Quản lý Không gian — FOODIES Admin',
+            'pageTitle' => 'Sơ đồ Bàn ăn & Quản lý Không gian — Foodify Admin',
             'currentUser' => $currentUser,
             'areas' => $floorData['areas'],
             'tablesByArea' => $floorData['tablesByArea'],
@@ -230,7 +253,6 @@ final class TableAdminController extends Controller
             'capacity' => $capacity,
             'status' => (string)($_POST['status'] ?? 'empty'),
             'is_active' => !isset($_POST['is_active']) || $_POST['is_active'] === '1',
-            'is_active' => !isset($_POST['is_active']) || $_POST['is_active'] === '1',
             'position_x' => (int)($_POST['position_x'] ?? 50),
             'position_y' => (int)($_POST['position_y'] ?? 50),
             'is_vip' => !empty($_POST['is_vip']) ? 1 : 0,
@@ -261,6 +283,10 @@ final class TableAdminController extends Controller
 
         $db = Database::connection();
         $tableModel = new Table($db);
+
+        if ($tableModel->findById($tableId) === null) {
+            $this->redirect('/admin/tables?message=update_failed');
+        }
 
         // Kiểm tra mã bàn trùng với bàn khác
         $existing = $tableModel->findByCode($code);
@@ -336,6 +362,9 @@ final class TableAdminController extends Controller
 
         $tableId = (int)$id;
         $newStatus = (string)($_POST['status'] ?? '');
+        if (!in_array($newStatus, ['empty', 'cleaning', 'locked', 'in_use'], true)) {
+            $this->redirect('/admin/tables?message=update_failed');
+        }
 
         $db = Database::connection();
         $tableModel = new Table($db);

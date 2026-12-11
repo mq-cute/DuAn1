@@ -295,9 +295,12 @@ final class Table extends BaseModel
     public function findById(int $id): ?array
     {
         $stmt = $this->db->prepare(
-            'SELECT t.*, a.name AS area_name
+            'SELECT t.*, a.name AS area_name,
+                    r.name AS room_name, r.code AS room_code,
+                    r.room_type, r.booking_fee
              FROM restaurant_tables t
              INNER JOIN dining_areas a ON a.id = t.area_id
+             LEFT JOIN rooms r ON r.id = t.room_id
              WHERE t.id = :id
              LIMIT 1'
         );
@@ -329,13 +332,10 @@ final class Table extends BaseModel
         if ($table === null) {
             return null;
         }
-
-        $table['room_name'] = null;
-        if (!empty($table['room_id'])) {
-            $roomStmt = $this->db->prepare('SELECT name FROM rooms WHERE id = :id LIMIT 1');
-            $roomStmt->execute(['id' => (int)$table['room_id']]);
-            $table['room_name'] = $roomStmt->fetchColumn() ?: null;
-        }
+        $table['table_fee'] = 0.0;
+        $table['booking_fee'] = strtolower((string) ($table['room_type'] ?? 'standard')) === 'vip'
+            ? max(0.0, (float) ($table['booking_fee'] ?? 250000))
+            : 0.0;
 
         $bookingStmt = $this->db->prepare(
             "SELECT b.id, b.user_id, b.customer_name, b.customer_phone, b.customer_email,

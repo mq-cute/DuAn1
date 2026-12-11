@@ -3,7 +3,9 @@
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title><?= \App\Core\View::escape($pageTitle ?? "FOODIES Haute Cuisine — Hệ Thống Quản Trị Trung Tâm") ?></title>
+    <meta name="application-name" content="<?= \App\Core\View::escape($restaurantName ?? 'Foodify') ?>"/>
+    <meta property="og:site_name" content="<?= \App\Core\View::escape($restaurantName ?? 'Foodify') ?>"/>
+    <title><?= \App\Core\View::escape($pageTitle ?? (($restaurantName ?? 'Foodify') . ' — Hệ Thống Quản Trị Trung Tâm')) ?></title>
     <!-- Fonts & Icons -->
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
@@ -60,7 +62,7 @@
 </head>
 <body class="bg-[#f8fafc] text-[#1e293b] font-body antialiased min-h-screen flex selection:bg-gold selection:text-admin-navy">
     
-    <!-- ================= SIDEBAR (FOODIES ADMIN) ================= -->
+    <!-- ================= SIDEBAR (Foodify ADMIN) ================= -->
     <aside class="w-64 bg-admin-sidebar text-slate-300 flex flex-col shrink-0 min-h-screen border-r border-slate-800 select-none sticky top-0 h-screen overflow-y-auto custom-scroll">
         <!-- Logo / Brand Header -->
         <div class="p-5 border-b border-slate-800 flex items-center justify-between">
@@ -69,7 +71,7 @@
                     <span class="material-symbols-outlined text-[20px]">restaurant</span>
                 </div>
                 <div>
-                    <span class="font-headline font-bold text-white tracking-wider text-base block leading-tight">FOODIES</span>
+                    <span class="font-headline font-bold text-white tracking-wider text-base block leading-tight"><?= \App\Core\View::escape($restaurantName ?? 'Foodify') ?></span>
                     <span class="text-[9px] text-gold tracking-[0.2em] font-semibold block uppercase">Haute Cuisine</span>
                 </div>
             </a>
@@ -179,7 +181,7 @@
             <!-- Left Info Pills -->
             <div class="flex items-center gap-4 text-xs">
                 <div class="flex items-center gap-2">
-                    <span class="font-bold text-slate-800">Foodies</span>
+                    <span class="font-bold text-slate-800"><?= \App\Core\View::escape($restaurantName ?? 'Foodify') ?></span>
                     <span class="text-slate-400">&bull;</span>
                     <span class="text-slate-500">Chi nhánh Lê Duẩn, Q.1</span>
                 </div>

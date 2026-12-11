@@ -81,6 +81,8 @@ foreach ([
     'POST /admin/bookings/{id}/open-table',
     'POST /admin/bookings/{id}/change-table',
     'GET /admin/tables',
+    'GET /admin/tables/{id}/details',
+    'GET /admin/api/tables/{id}/details',
     'POST /admin/tables',
     'POST /admin/tables/save-positions',
     'POST /admin/tables/{id}/vip',

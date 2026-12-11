@@ -1,6 +1,6 @@
 -- ==============================================================================
 -- DỮ LIỆU NHÀ HÀNG THẬT: DANH MỤC, MÓN ĂN, KHU VỰC VÀ BÀN ĂN
--- Dự án: L'Épicure Gastronomie (Dự án 1)
+-- Dự án: Foodify (Dự án 1)
 -- ==============================================================================
 
 USE `restaurant_booking`;
@@ -153,5 +153,5 @@ ON DUPLICATE KEY UPDATE `status` = VALUES(`status`);
 INSERT INTO `notifications` (`user_id`, `type`, `title`, `message`, `data`, `is_read`) VALUES
 (5, 'order_created', 'Đơn gọi món mới đã được tạo #1', 'Quý khách đã được xếp bàn tại T-04 (Sảnh Vòm Grand Hall). Đơn gọi món đã được gửi tới nhà bếp.', '{"order_id": 1, "table": "T-04"}', 1),
 (5, 'order_preparing', 'Bếp đang chế biến món ăn — Đơn #1', 'Bếp trưởng đang thực hiện chế biến món Súp nấm Truffle đen và Bò Wagyu A5 cho bàn của bạn.', '{"order_id": 1, "status": "preparing"}', 0),
-(5, 'order_completed', 'Hóa đơn thanh toán hoàn tất — Đơn #2', 'Cảm ơn quý khách đã dùng bữa tại L\'Épicure. Hóa đơn #INV-VIP01 đã được thanh toán thành công qua thẻ tín dụng.', '{"order_id": 2}', 1);
+(5, 'order_completed', 'Hóa đơn thanh toán hoàn tất — Đơn #2', 'Cảm ơn quý khách đã dùng bữa tại Foodify. Hóa đơn #INV-VIP01 đã được thanh toán thành công qua thẻ tín dụng.', '{"order_id": 2}', 1);
 

@@ -85,7 +85,7 @@ final class OrderController extends Controller
         );
 
         $this->render('order/pos', [
-            'pageTitle' => 'Quản lý Phục vụ tại bàn & POS — FOODIES',
+            'pageTitle' => 'Quản lý Phục vụ tại bàn & POS — Foodify',
             'currentUser' => $currentUser,
             'areas' => $areas,
             'tables' => $tables,
@@ -316,7 +316,7 @@ final class OrderController extends Controller
         $orders = $orderModel->allOrders($status, $date);
 
         $this->render('order/index', [
-            'pageTitle' => 'Quản lý Gọi món & Tiến độ ẩm thực — FOODIES',
+            'pageTitle' => 'Quản lý Gọi món & Tiến độ ẩm thực — Foodify',
             'currentUser' => $currentUser,
             'orders' => $orders,
             'selectedStatus' => $status,
@@ -344,7 +344,7 @@ final class OrderController extends Controller
             : [];
 
         $this->render('order/show', [
-            'pageTitle' => 'Chi tiết Đơn gọi món #' . $orderId . ' — FOODIES',
+            'pageTitle' => 'Chi tiết Đơn gọi món #' . $orderId . ' — Foodify',
             'currentUser' => $currentUser,
             'order' => $order,
             'tableChangeHistories' => $tableChangeHistories,
@@ -377,7 +377,7 @@ final class OrderController extends Controller
         }
 
         $this->render('order/customer-index', [
-            'pageTitle' => 'Đơn Của Tôi — FOODIES',
+            'pageTitle' => 'Đơn Của Tôi — Foodify',
             'currentUser' => $currentUser,
             'orders' => $orders,
             'selectedStatus' => $status,
@@ -407,7 +407,7 @@ final class OrderController extends Controller
         }
 
         $this->render('order/customer-tracking', [
-            'pageTitle' => 'Theo Dõi Đơn Hàng #' . $orderId . ' — FOODIES',
+            'pageTitle' => 'Theo Dõi Đơn Hàng #' . $orderId . ' — Foodify',
             'currentUser' => $currentUser,
             'order' => $order,
             'orderStatuses' => Order::ORDER_STATUSES,

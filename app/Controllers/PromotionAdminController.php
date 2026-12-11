@@ -22,7 +22,7 @@ final class PromotionAdminController extends Controller
         $vouchers = $voucherModel->allActive();
 
         $this->render('admin/promotions/index', [
-            'pageTitle' => 'Quản Lý Voucher — FOODIES Admin',
+            'pageTitle' => 'Quản Lý Voucher — Foodify Admin',
             'currentUser' => $currentUser,
             'vouchers' => $vouchers,
             'csrfToken' => Csrf::token(),
