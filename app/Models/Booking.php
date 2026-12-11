@@ -29,14 +29,19 @@ final class Booking extends BaseModel
             return 0.0;
         }
 
-        return $configuredFee === null ? 250000.0 : max(0.0, (float) $configuredFee);
+        return 250000.0;
     }
 
     public static function calculateDepositAmount(string $roomType, float $roomFee, float $foodSubtotal): float
     {
         $roomFee = self::resolveRoomFee($roomType, $roomFee);
         $foodSubtotal = max(0.0, $foodSubtotal);
-        return round(($roomFee + $foodSubtotal) * 0.25);
+        $deposit = ($roomFee + $foodSubtotal) * 0.25;
+        if ($roomFee === 0.0 && $foodSubtotal === 0.0) {
+            return 50000.0;
+        }
+
+        return round($deposit);
     }
 
     public static function feeTotalFromEstimate(float $estimatedTotal, float $foodSubtotal): ?float
@@ -447,9 +452,11 @@ final class Booking extends BaseModel
                 $foodSubtotal += (float) $orderableDishes[(int) $dishId]['price'] * (int) $quantity;
             }
             $estimatedTotal = $roomFee + $foodSubtotal;
-            $depositAmount = !empty($booking['pay_deposit'])
-                ? self::calculateDepositAmount((string) ($tables[0]['room_type'] ?? 'standard'), $roomFee, $foodSubtotal)
-                : 0.0;
+            $depositAmount = self::calculateDepositAmount(
+                (string) ($tables[0]['room_type'] ?? 'standard'),
+                $roomFee,
+                $foodSubtotal
+            );
 
             $insertBooking = $this->db->prepare(
                 'INSERT INTO bookings
@@ -709,32 +716,46 @@ final class Booking extends BaseModel
     /** Persist a verified VNPay Sandbox deposit. Returns true only for the first successful confirmation. */
     public function confirmVnPayDeposit(int $bookingId, string $transactionNo): bool
     {
-        $statement = $this->db->prepare(
-            'UPDATE bookings
-             SET deposit_received_at = CURRENT_TIMESTAMP,
-                 deposit_status = "paid",
-                 payment_method = "VNPAY_SANDBOX",
-                 deposit_transaction_no = :transaction_no,
-                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = :id AND deposit_amount > 0 AND deposit_received_at IS NULL
-               AND status NOT IN ("cancelled", "no_show")'
-        );
-        $statement->execute(['id' => $bookingId, 'transaction_no' => $transactionNo !== '' ? $transactionNo : null]);
-        if ($statement->rowCount() === 0) {
-            $check = $this->db->prepare('SELECT deposit_status FROM bookings WHERE id = :id');
-            $check->execute(['id' => $bookingId]);
-            if ($check->fetchColumn() === 'paid') {
+        $this->db->beginTransaction();
+        try {
+            $lock = $this->db->prepare('SELECT id, user_id, status, deposit_amount, deposit_received_at FROM bookings WHERE id = :id FOR UPDATE');
+            $lock->execute(['id' => $bookingId]);
+            $booking = $lock->fetch();
+            if ($booking === false) {
+                throw new DomainException('deposit_not_payable');
+            }
+            if (!empty($booking['deposit_received_at'])) {
+                $this->db->commit();
                 return false;
             }
-            throw new DomainException('deposit_not_payable');
-        }
+            if ((float) $booking['deposit_amount'] <= 0 || in_array($booking['status'], ['cancelled', 'no_show'], true)) {
+                throw new DomainException('deposit_not_payable');
+            }
 
-        $booking = $this->findForStaff($bookingId);
-        if ($booking !== null && ($booking['status'] ?? '') === 'pending') {
-            $note = 'Đã thanh toán đặt cọc qua VNPAY Sandbox' . ($transactionNo !== '' ? '. Mã GD: ' . $transactionNo : '.');
-            $this->transitionStatus($bookingId, 'confirmed', (int)$booking['user_id'], null, $note);
+            $statement = $this->db->prepare(
+                'UPDATE bookings
+                 SET deposit_received_at = CURRENT_TIMESTAMP,
+                     deposit_status = "paid",
+                     payment_method = "VNPAY_SANDBOX",
+                     deposit_transaction_no = :transaction_no,
+                     updated_at = CURRENT_TIMESTAMP
+                 WHERE id = :id AND deposit_received_at IS NULL'
+            );
+            $statement->execute(['id' => $bookingId, 'transaction_no' => $transactionNo !== '' ? $transactionNo : null]);
+
+            if ($booking['status'] === 'pending') {
+                $note = 'Đã thanh toán đặt cọc qua VNPAY Sandbox' . ($transactionNo !== '' ? '. Mã GD: ' . $transactionNo : '.');
+                $this->transitionStatus($bookingId, 'confirmed', (int) $booking['user_id'], null, $note);
+            }
+
+            $this->db->commit();
+            return true;
+        } catch (Throwable $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $exception;
         }
-        return true;
     }
 
     public function markVnPayDepositFailed(int $bookingId): void
@@ -858,7 +879,10 @@ final class Booking extends BaseModel
         ?int $expectedOwnerId = null,
         ?string $note = null
     ): void {
-        $this->db->beginTransaction();
+        $ownsTransaction = !$this->db->inTransaction();
+        if ($ownsTransaction) {
+            $this->db->beginTransaction();
+        }
 
         try {
             $bookingStatement = $this->db->prepare(
@@ -983,9 +1007,11 @@ final class Booking extends BaseModel
                 }
             }
 
-            $this->db->commit();
+            if ($ownsTransaction) {
+                $this->db->commit();
+            }
         } catch (Throwable $exception) {
-            if ($this->db->inTransaction()) {
+            if ($ownsTransaction && $this->db->inTransaction()) {
                 $this->db->rollBack();
             }
 

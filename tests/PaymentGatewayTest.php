@@ -22,6 +22,66 @@ if (!str_contains($vnpayUrl, 'vnp_SecureHash=') || !str_contains($vnpayUrl, 'vnp
 }
 echo "PASSED: VNPAY Payment URL generated with merchant 5WBGMYV8 & HMAC-SHA512 checksum!\n";
 
+$bookingDepositCases = [
+    50000.0 => '5000000',
+    62500.0 => '6250000',
+];
+foreach ($bookingDepositCases as $deposit => $expectedVnpAmount) {
+    $bookingUrl = $service->createVnPayUrl(72, (float) $deposit, 'Dat coc Foodify #72', '127.0.0.1', 'BOOKING');
+    if (!str_contains($bookingUrl, 'vnp_Amount=' . $expectedVnpAmount . '&')) {
+        throw new RuntimeException('VNPAY amount conversion failed for deposit ' . $deposit);
+    }
+}
+echo "PASSED: VNPAY booking deposits use the expected x100 amount conversion.\n";
+$repeatBookingUrl = $service->createVnPayUrl(72, 50000.0, 'Dat coc Foodify #72', '127.0.0.1', 'BOOKING');
+parse_str((string) parse_url($bookingUrl, PHP_URL_QUERY), $firstBookingParams);
+parse_str((string) parse_url($repeatBookingUrl, PHP_URL_QUERY), $repeatBookingParams);
+if ($firstBookingParams['vnp_TxnRef'] !== $repeatBookingParams['vnp_TxnRef']) {
+    throw new RuntimeException('Repeated booking deposit requests must reuse one VNPAY transaction reference.');
+}
+echo "PASSED: Repeated booking deposit requests reuse the same VNPAY transaction reference.\n";
+
+$signCallback = static function (array $params): array {
+    ksort($params);
+    $parts = [];
+    foreach ($params as $key => $value) {
+        $parts[] = urlencode((string) $key) . '=' . urlencode((string) $value);
+    }
+    $params['vnp_SecureHash'] = hash_hmac('sha512', implode('&', $parts), 'foodify-test-signing-key');
+    return $params;
+};
+$callbackBase = [
+    'vnp_Amount' => '5000000',
+    'vnp_TmnCode' => '5WBGMYV8',
+    'vnp_TxnRef' => $firstBookingParams['vnp_TxnRef'],
+    'vnp_ResponseCode' => '00',
+    'vnp_TransactionStatus' => '00',
+    'vnp_TransactionNo' => '1459202',
+];
+$validBookingCallback = $service->verifyVnPayCallback($signCallback($callbackBase));
+if (!$validBookingCallback['is_valid'] || !$validBookingCallback['is_success'] || $validBookingCallback['booking_id'] !== 72 || $validBookingCallback['amount'] !== 50000.0) {
+    throw new RuntimeException('A correctly signed VNPAY booking callback should verify with its persisted amount.');
+}
+$failedCallbackData = $callbackBase;
+$failedCallbackData['vnp_ResponseCode'] = '24';
+$failedCallbackData['vnp_TransactionStatus'] = '02';
+$failedCallback = $service->verifyVnPayCallback($signCallback($failedCallbackData));
+if (!$failedCallback['is_valid'] || $failedCallback['is_success']) {
+    throw new RuntimeException('A correctly signed failed VNPAY callback must remain unsuccessful.');
+}
+$validWrongAmountData = $callbackBase;
+$validWrongAmountData['vnp_Amount'] = '6250000';
+$validWrongAmount = $service->verifyVnPayCallback($signCallback($validWrongAmountData));
+if (!$validWrongAmount['is_valid'] || $validWrongAmount['amount'] !== 62500.0 || $validWrongAmount['amount'] === 50000.0) {
+    throw new RuntimeException('A valid callback carrying a different amount must remain distinguishable for booking amount validation.');
+}
+$tamperedCallback = $signCallback($callbackBase);
+$tamperedCallback['vnp_Amount'] = '6250000';
+if ($service->verifyVnPayCallback($tamperedCallback)['is_valid']) {
+    throw new RuntimeException('A callback with an altered amount must fail signature verification.');
+}
+echo "PASSED: Signed success/failure callbacks and tampered amount verification.\n";
+
 // 3. Test VNPAY Callback verification
 parse_str(parse_url($vnpayUrl, PHP_URL_QUERY), $queryParams);
 $queryParams['vnp_ResponseCode'] = '00';

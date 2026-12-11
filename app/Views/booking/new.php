@@ -302,6 +302,7 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialRoomType, $initi
     const guestCountInput = document.getElementById('guest-count');
     const bookingGuestCount = document.getElementById('booking-guest-count');
     const foodSubtotal = <?= (int) round($preorderSubtotal) ?>;
+    let quoteRequestRoomId = null;
     const roomStep = document.getElementById('booking-room-step');
     const tableStep = document.getElementById('booking-table-step');
     const roomInput = document.getElementById('selected-room-id');
@@ -363,7 +364,6 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialRoomType, $initi
     function updateCostSummary() {
         const selectedRoomFee = Number(roomInput.value) > 0 ? activeRoomFee : 0;
         const estimatedTotal = selectedRoomFee + foodSubtotal;
-        const depositAmount = Math.round(estimatedTotal * 0.25);
 
         const sumRoomType = document.getElementById('summary-room-type');
         const sumRoomFee = document.getElementById('summary-room-fee');
@@ -374,7 +374,30 @@ $initialDepositAmount = Booking::calculateDepositAmount($initialRoomType, $initi
         if (sumRoomType) sumRoomType.textContent = hasSelectedRoom ? activeRoomTypeLabel : 'Chưa chọn phòng';
         if (sumRoomFee) sumRoomFee.textContent = hasSelectedRoom && selectedRoomFee === 0 ? 'Miễn phí' : formatVnd(selectedRoomFee);
         if (sumTotal) sumTotal.textContent = formatVnd(estimatedTotal);
-        if (sumDeposit) sumDeposit.textContent = formatVnd(depositAmount);
+        const selectedRoomId = Number(roomInput.value);
+        if (!sumDeposit) return;
+        if (selectedRoomId < 1) {
+            quoteRequestRoomId = null;
+            sumDeposit.textContent = '—';
+            return;
+        }
+        if (quoteRequestRoomId === selectedRoomId) return;
+        quoteRequestRoomId = selectedRoomId;
+        sumDeposit.textContent = 'Đang tính…';
+        fetch('/bookings/deposit-quote?room_id=' + encodeURIComponent(selectedRoomId), {
+            headers: { 'Accept': 'application/json' },
+            credentials: 'same-origin'
+        }).then((response) => {
+            if (!response.ok) throw new Error('quote_unavailable');
+            return response.json();
+        }).then((quote) => {
+            if (Number(roomInput.value) !== selectedRoomId) return;
+            if (sumRoomFee) sumRoomFee.textContent = Number(quote.room_fee) === 0 ? 'Miễn phí' : formatVnd(quote.room_fee);
+            if (sumTotal) sumTotal.textContent = formatVnd(quote.estimated_total);
+            sumDeposit.textContent = formatVnd(quote.deposit_amount);
+        }).catch(() => {
+            if (Number(roomInput.value) === selectedRoomId) sumDeposit.textContent = 'Không thể tính. Vui lòng tải lại trang.';
+        });
     }
 
     function refreshSelection() {

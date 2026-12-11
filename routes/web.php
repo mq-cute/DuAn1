@@ -49,6 +49,7 @@ return static function (): \App\Core\Router {
     $router->get('/bookings', [BookingController::class, 'createForm']);
     $router->get('/bookings/new', [BookingController::class, 'createForm']);
     $router->post('/bookings', [BookingController::class, 'create']);
+    $router->get('/bookings/deposit-quote', [BookingController::class, 'depositQuote']);
     $router->get('/bookings/{id}/deposit', [BookingController::class, 'deposit']);
     $router->post('/bookings/{id}/deposit/vnpay', [BookingController::class, 'payDepositVnPay']);
     $router->get('/account/bookings', [BookingController::class, 'history']);
