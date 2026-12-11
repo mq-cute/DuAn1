@@ -78,6 +78,58 @@ final class BookingController extends Controller
         ], $errors, $rooms);
     }
 
+    public function depositQuote(): void
+    {
+        $this->requireRole('customer');
+        $roomId = $this->integerQuery('room_id');
+        if ($roomId === null || $roomId < 1) {
+            http_response_code(400);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['error' => 'invalid_room']);
+            return;
+        }
+
+        $db = Database::connection();
+        $roomStmt = $db->prepare('SELECT room_type, booking_fee FROM rooms WHERE id = :id AND is_active = 1 LIMIT 1');
+        $roomStmt->execute(['id' => $roomId]);
+        $room = $roomStmt->fetch();
+        if ($room === false) {
+            http_response_code(404);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['error' => 'room_not_found']);
+            return;
+        }
+
+        $cart = Cart::contents();
+        $dishes = $cart === [] ? [] : (new Dish($db))->findManyByIds(array_keys($cart));
+        $orderable = [];
+        foreach ($dishes as $dish) {
+            if ((bool) $dish['is_visible'] && (bool) $dish['category_visible'] && (bool) $dish['is_available']) {
+                $orderable[(int) $dish['id']] = $dish;
+            }
+        }
+        if (count($orderable) !== count($cart)) {
+            http_response_code(409);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['error' => 'dish_unavailable']);
+            return;
+        }
+
+        $foodSubtotal = 0.0;
+        foreach ($cart as $dishId => $quantity) {
+            $foodSubtotal += (float) $orderable[$dishId]['price'] * $quantity;
+        }
+        $roomFee = Booking::resolveRoomFee((string) $room['room_type'], $room['booking_fee']);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'room_type' => (string) $room['room_type'],
+            'room_fee' => $roomFee,
+            'food_subtotal' => $foodSubtotal,
+            'estimated_total' => $roomFee + $foodSubtotal,
+            'deposit_amount' => Booking::calculateDepositAmount((string) $room['room_type'], $roomFee, $foodSubtotal),
+        ], JSON_UNESCAPED_UNICODE);
+    }
+
     public function create(): void
     {
         $user = $this->requireRole('customer');
@@ -206,7 +258,12 @@ final class BookingController extends Controller
         Cart::clear();
         $createdBooking = (new Booking(Database::connection()))->findForCustomer($bookingId, (int) $user['id']);
         $depositAmount = (float) ($createdBooking['deposit_amount'] ?? 0);
-        if ($depositAmount > 0) {
+        if (
+            $createdBooking !== null
+            && $depositAmount > 0
+            && in_array($createdBooking['status'] ?? '', ['pending', 'confirmed'], true)
+            && empty($createdBooking['deposit_received_at'])
+        ) {
             $this->redirectToVnPayDeposit($bookingId, $depositAmount);
         }
         $this->redirect('/account/bookings/' . $bookingId . '?message=deposit-unavailable');
@@ -261,7 +318,7 @@ final class BookingController extends Controller
         if (!in_array($booking['status'], ['pending', 'confirmed'], true)) {
             $this->redirect('/account/bookings/' . $bookingId . '?message=deposit-unavailable');
         }
-        if (!empty($booking['deposit_received_at'])) {
+        if (!empty($booking['deposit_received_at']) || ($booking['deposit_status'] ?? '') === 'paid') {
             $this->redirect('/account/bookings/' . $bookingId . '?message=deposit-received');
         }
         $this->render('booking/deposit', ['pageTitle' => 'Đặt cọc đặt bàn', 'currentUser' => $user, 'booking' => $booking, 'csrfToken' => Csrf::token()]);
@@ -281,7 +338,7 @@ final class BookingController extends Controller
         if (!in_array($booking['status'], ['pending', 'confirmed'], true)) {
             $this->redirect('/account/bookings/' . $bookingId . '?message=deposit-unavailable');
         }
-        if (!empty($booking['deposit_received_at'])) {
+        if (!empty($booking['deposit_received_at']) || ($booking['deposit_status'] ?? '') === 'paid') {
             $this->redirect('/account/bookings/' . $bookingId . '?message=deposit-received');
         }
 

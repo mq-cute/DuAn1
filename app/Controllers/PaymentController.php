@@ -145,6 +145,7 @@ final class PaymentController extends Controller
         $isSuccess = $verifyResult['is_valid']
             && $responseCode === '00'
             && $transactionStatus === '00'
+            && $transactionNo !== ''
             && $order !== null
             && $merchantMatches
             && $amountMatches;
@@ -198,6 +199,10 @@ final class PaymentController extends Controller
                 } else {
                     $isSuccess = false;
                 }
+            }
+
+            if ($isSuccess && $invoiceId > 0 && $currentUser !== null) {
+                $this->redirect('/invoices/' . $invoiceId . '?message=vnpay-success');
             }
         }
 
@@ -374,6 +379,7 @@ final class PaymentController extends Controller
         header('Content-Type: application/json; charset=utf-8');
 
         if (!$verify['is_valid']) {
+            $this->logVnpayDiagnostic('ipn rejected signature=invalid');
             echo json_encode(['RspCode' => '97', 'Message' => 'Invalid Signature']);
             exit;
         }
@@ -436,6 +442,7 @@ final class PaymentController extends Controller
         $isSuccess = $verifyResult['is_valid']
             && $responseCode === '00'
             && $transactionStatus === '00'
+            && $transactionNo !== ''
             && $booking !== null
             && $merchantMatches
             && $amountMatches;
@@ -453,16 +460,16 @@ final class PaymentController extends Controller
 
         if ($isSuccess) {
             try {
-                if (empty($booking['deposit_received_at'])) {
-                    $justPaid = $bookingModel->confirmVnPayDeposit($bookingId, $transactionNo);
-                    if ($justPaid) {
-                        $this->notifyBookingDepositPaid($booking, $expectedDeposit, $transactionNo);
-                    }
+                $justPaid = $bookingModel->confirmVnPayDeposit($bookingId, $transactionNo);
+                if ($justPaid) {
+                    $this->notifyBookingDepositPaid($booking, $expectedDeposit, $transactionNo);
                 }
             } catch (Throwable $e) {
                 $this->logVnpayDiagnostic('booking deposit persistence failed: ' . get_class($e) . ' ' . $e->getMessage());
                 $fresh = $bookingModel->findForStaff($bookingId);
-                $isSuccess = $fresh !== null && !empty($fresh['deposit_received_at']);
+                $isSuccess = $fresh !== null
+                    && !empty($fresh['deposit_received_at'])
+                    && ($fresh['deposit_status'] ?? '') === 'paid';
             }
 
             if ($isSuccess && $currentUser !== null && (int)$currentUser['id'] === (int)$booking['user_id']) {
@@ -471,6 +478,9 @@ final class PaymentController extends Controller
         } else {
             if (
                 $verifyResult['is_valid']
+                && $merchantMatches
+                && $amountMatches
+                && ($responseCode !== '00' || $transactionStatus !== '00')
                 && $booking !== null
                 && empty($booking['deposit_received_at'])
                 && ($booking['status'] ?? '') === 'pending'
@@ -514,6 +524,14 @@ final class PaymentController extends Controller
         $bookingModel = new Booking($db);
         $booking = $bookingId > 0 ? $bookingModel->findForStaff($bookingId) : null;
 
+        $this->logVnpayDiagnostic(sprintf(
+            'booking_ipn booking=%d response=%s transaction_status=%s signature=valid transaction=%s',
+            $bookingId,
+            (string) ($verify['response_code'] ?? 'missing'),
+            !empty($verify['is_success']) ? '00' : 'failed',
+            (string) ($verify['transaction_no'] ?? '')
+        ));
+
         if ($booking === null) {
             echo json_encode(['RspCode' => '01', 'Message' => 'Booking not found']);
             exit;
@@ -528,20 +546,26 @@ final class PaymentController extends Controller
             && abs($verify['amount'] - (float)$booking['deposit_amount']) < 0.005
             && $verify['merchant_code'] === (string)$paymentConfig['vnpay']['tmn_code'];
         if (!$matchesBooking) {
+            $this->logVnpayDiagnostic(sprintf(
+                'booking_ipn rejected booking=%d merchant_match=%s amount_match=%s',
+                $bookingId,
+                hash_equals((string) $paymentConfig['vnpay']['tmn_code'], (string) $verify['merchant_code']) ? 'yes' : 'no',
+                abs((float) $verify['amount'] - (float) $booking['deposit_amount']) < 0.005 ? 'yes' : 'no'
+            ));
             echo json_encode(['RspCode' => '04', 'Message' => 'Invalid Amount']);
             exit;
         }
 
-        if ($verify['is_success']) {
-            $justPaid = $bookingModel->confirmVnPayDeposit($bookingId, (string)$verify['transaction_no']);
-            if ($justPaid) {
-                $this->notifyBookingDepositPaid($booking, (float)$booking['deposit_amount'], (string)$verify['transaction_no']);
-            }
-            echo json_encode(['RspCode' => '00', 'Message' => 'Confirm Success']);
-        } else {
-            $bookingModel->markVnPayDepositFailed($bookingId);
-            if (($booking['status'] ?? '') === 'pending') {
-                try {
+        try {
+            if ($verify['is_success']) {
+                $justPaid = $bookingModel->confirmVnPayDeposit($bookingId, (string)$verify['transaction_no']);
+                if ($justPaid) {
+                    $this->notifyBookingDepositPaid($booking, (float)$booking['deposit_amount'], (string)$verify['transaction_no']);
+                }
+                echo json_encode(['RspCode' => '00', 'Message' => 'Confirm Success']);
+            } else {
+                $bookingModel->markVnPayDepositFailed($bookingId);
+                if (($booking['status'] ?? '') === 'pending') {
                     $bookingModel->transitionStatus(
                         $bookingId,
                         'cancelled',
@@ -549,10 +573,13 @@ final class PaymentController extends Controller
                         (int)$booking['user_id'],
                         'Thanh toán đặt cọc VNPAY thất bại / đã hủy qua IPN.'
                     );
-                } catch (Throwable) {
                 }
+                echo json_encode(['RspCode' => '00', 'Message' => 'Payment Cancelled or Failed']);
             }
-            echo json_encode(['RspCode' => '00', 'Message' => 'Payment Cancelled or Failed']);
+        } catch (Throwable $exception) {
+            $this->logVnpayDiagnostic('booking_ipn persistence failed: ' . get_class($exception) . ' ' . $exception->getMessage());
+            http_response_code(500);
+            echo json_encode(['RspCode' => '99', 'Message' => 'Unable to persist payment']);
         }
         exit;
     }

@@ -24,17 +24,19 @@ $assertions = [
     Booking::resolveRoomFee('standard', 500000) === 0.0,
     Booking::resolveRoomFee('standard') === 0.0,
     Booking::resolveRoomFee('vip', 250000) === 250000.0,
-    Booking::resolveRoomFee('vip', 375000) === 375000.0,
-    Booking::resolveRoomFee('vip', 0) === 0.0,
+    Booking::resolveRoomFee('vip', 375000) === 250000.0,
+    Booking::resolveRoomFee('vip', 0) === 250000.0,
     Booking::resolveRoomFee('vip') === 250000.0,
     Booking::resolveTableFees([
         ['table_fee' => 125000, 'is_vip' => 0],
         ['table_fee' => 175000, 'is_vip' => 1],
     ]) === [0.0, 0.0],
-    Booking::calculateDepositAmount('standard', 100000, 0) === 0.0,
-    Booking::calculateDepositAmount('standard', 100000, 400000) === 100000.0,
+    Booking::calculateDepositAmount('standard', 100000, 0) === 50000.0,
+    Booking::calculateDepositAmount('standard', 100000, 200000) === 50000.0,
+    Booking::calculateDepositAmount('standard', 100000, 500000) === 125000.0,
     Booking::calculateDepositAmount('vip', 250000, 0) === 62500.0,
-    Booking::calculateDepositAmount('vip', 250000, 400000) === 162500.0,
+    Booking::calculateDepositAmount('vip', 250000, 200000) === 112500.0,
+    Booking::calculateDepositAmount('vip', 250000, 500000) === 187500.0,
     Booking::feeTotalFromEstimate(675000, 0) === 675000.0,
 ];
 
@@ -134,8 +136,8 @@ if (!str_contains($html, 'id="summary-estimated-total">350.000') || !str_contain
 
 $updatedFeeData = $data;
 $updatedFeeData['rooms'][1]['booking_fee'] = 375000;
-if (!str_contains($render($updatedFeeData), 'data-room-fee="375000"')) {
-    throw new RuntimeException('The booking UI does not reflect the current configured VIP room fee.');
+if (!str_contains($render($updatedFeeData), 'data-room-fee="250000"')) {
+    throw new RuntimeException('The booking UI must enforce the fixed 250,000 VND VIP room fee.');
 }
 
 echo "Booking pricing tests passed.\n";

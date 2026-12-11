@@ -34,7 +34,9 @@ final class PaymentGatewayService
             throw new DomainException('Chưa cấu hình mã merchant và khóa bí mật VNPAY.');
         }
 
-        $txnRef = ($txnPrefix !== '' ? $txnPrefix . '_' : '') . (string)$orderId . '_' . time();
+        $txnRef = strtoupper($txnPrefix) === 'BOOKING'
+            ? 'BOOKING_' . (string) $orderId
+            : ($txnPrefix !== '' ? $txnPrefix . '_' : '') . (string)$orderId . '_' . time();
         $vnpAmount = (int)round($amount * 100); // VNPAY yêu cầu nhân 100
 
         $inputData = [
